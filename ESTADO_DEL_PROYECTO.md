@@ -331,10 +331,15 @@ fechas, `publicado`, `revisado`; ver `blog.py`). El nombre del archivo es la dir
 artículo completo en el HTML (Google y las IA lo leen sin JavaScript), con su ficha JSON-LD de «Article», y el
 `sitemap.xml` ahora lo arma el servidor con los artículos publicados (ya no hay sitemap fijo en `web/public/`).
 **Un artículo nuevo nace como borrador** (`publicado: false`): no sale en la lista, ni en el sitemap, ni en Google,
-pero se abre con su dirección para que **un abogado lo revise**. Para publicarlo: `publicado: true` y
-`revisado: "Lic. …"`, subir y avisar a Google (Search Console → pedir indexación) y a Bing (IndexNow). Al publicar
-el primero, agregar «Blog» al pie de la página pública (`components/publico.tsx`) y a `llms.txt`.
-- Primer artículo (borrador): `prestaciones-laborales-republica-dominicana`. Los ejemplos salen de las mismas
+pero se abre con su dirección para leerlo antes. Para publicarlo: `publicado: true`, subir y avisar a Google
+(Search Console → pedir indexación) y a Bing (IndexNow), y agregarlo a la lista de guías de `llms.txt`.
+**Decidido el 20 nov:** los artículos son **análisis informativos** de lo que dicen la ley y la jurisprudencia, no
+opiniones jurídicas, y se publican sin esperar la revisión de un abogado. Cada uno lleva al final el aviso
+«Análisis informativo, no opinión jurídica» (`blog.AVISO`, lo ponen el servidor y la app) y sus fuentes; los
+términos (sección 1) dicen lo mismo. Regla: cada afirmación sale del texto de la ley o de una sentencia, con su
+artículo; nada de opiniones. `revisado` queda opcional, por si algún día un abogado lo firma.
+- Publicados el 20 nov (5): prestaciones laborales, plazos de apelación y casación, legítima defensa (ladrón en la
+  casa), plazo para demandar por despido y despido de la embarazada. El de prestaciones: Los ejemplos salen de las mismas
   fórmulas de `prestaciones.py` y de la calculadora (comprobado que dan igual).
 - Siguientes (de la auditoría SEO): plazos para apelar y casación (Ley 2-23); nuevo Código Penal y Ley 44-26.
 

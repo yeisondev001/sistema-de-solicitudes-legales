@@ -4,8 +4,7 @@ titulo_seo: "Plazo para apelar y para casación en RD (Ley 2-23)"
 descripcion: "Cuánto tiempo hay para apelar en materia civil, comercial y laboral, y para la casación con la Ley 2-23: días, cómo se cuentan y el artículo de cada plazo."
 fecha: 2026-11-20
 actualizado: 2026-11-20
-# borrador hasta que un abogado lo revise: no sale en la lista, ni en el sitemap, ni en Google
-publicado: false
+publicado: true
 revisado: ""
 ---
 
@@ -107,5 +106,5 @@ No. Desde la Ley 2-23 el art. 641 del Código de Trabajo remite al plazo de esa 
 Si es abogado, **Papiniano** le responde con la ley y las sentencias de la Suprema Corte, y le muestra la página
 exacta de cada cita para que la verifique. [Pruébelo 5 días gratis](/entrar).
 
-*Información general basada en el Código de Procedimiento Civil, el Código de Trabajo y la Ley 2-23 de la República
-Dominicana. Verifique siempre el texto vigente y los criterios de la Suprema Corte de Justicia para su caso concreto.*
+*Fuentes: Código de Procedimiento Civil, Código de Trabajo y Ley 2-23. Verifique siempre el texto vigente y los
+criterios de la Suprema Corte de Justicia.*

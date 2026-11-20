@@ -4,8 +4,7 @@ titulo_seo: "Ladrón en mi casa: ¿es legítima defensa? (Código Penal RD)"
 descripcion: "El nuevo Código Penal (Ley 74-25) dice cuándo defenderse de un ladrón en su casa es legítima defensa y cuándo no: los artículos 18 y 19, explicados."
 fecha: 2026-11-20
 actualizado: 2026-11-20
-# borrador hasta que un abogado lo revise: no sale en la lista, ni en el sitemap, ni en Google
-publicado: false
+publicado: true
 revisado: ""
 ---
 
@@ -87,5 +86,5 @@ proceso, con las pruebas.
 **Papiniano** responde con el nuevo Código Penal, sus comentarios y las sentencias de la Suprema Corte, y le muestra la
 página exacta de cada cita. [Pruébelo 5 días gratis](/entrar).
 
-*Información general basada en la Ley 74-25 (Código Penal), consolidada con la Ley 44-26. No sustituye la asesoría de
-un abogado: cada caso depende de sus hechos y pruebas.*
+*Fuente: Código Penal (Ley 74-25), texto consolidado con la Ley 44-26 publicado en la Gaceta Oficial. Cada caso
+depende de sus hechos y de sus pruebas.*

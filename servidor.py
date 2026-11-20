@@ -1762,7 +1762,8 @@ def _blog_articulo_html(a: dict) -> str:
              "datePublished": a["fecha"], "dateModified": a["actualizado"], "inLanguage": "es-DO",
              "mainEntityOfPage": direccion, "author": papiniano, "publisher": papiniano},
             _ruta_migas(("Blog", "/blog"), (a["titulo"], f"/blog/{a['slug']}"))]}
-    cuerpo = f'<article><h1>{escape(a["titulo"])}</h1>{a["html"]}</article>'
+    cuerpo = (f'<article><h1>{escape(a["titulo"])}</h1>{a["html"]}'
+              f'<aside><p><strong>{blog.AVISO_TITULO}</strong> {blog.AVISO}</p></aside></article>')
     return _pagina(f'{a["titulo_seo"]} · Papiniano', a["descripcion"], cuerpo, direccion, not a["publicado"], ficha)
 
 
@@ -1778,7 +1779,8 @@ def blog_articulo(slug: str):
     a = blog.articulo(slug)
     if not a:
         raise HTTPException(404, "Ese artículo no existe.")
-    return {k: a[k] for k in ("slug", "titulo", "descripcion", "fecha", "actualizado", "publicado", "revisado", "html")}
+    return {**{k: a[k] for k in ("slug", "titulo", "descripcion", "fecha", "actualizado", "publicado", "revisado", "html")},
+            "aviso_titulo": blog.AVISO_TITULO, "aviso": blog.AVISO}
 
 
 @app.get("/sitemap.xml")

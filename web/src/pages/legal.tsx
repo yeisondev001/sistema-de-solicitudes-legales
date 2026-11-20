@@ -30,6 +30,10 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           <strong>No es asesoría legal ni sustituye el criterio del abogado.</strong> Las respuestas pueden tener errores:
           usted debe verificar cada cita en la fuente oficial antes de usarla.
         </p>
+        <p>
+          Las guías del blog y las calculadoras gratis son información general: un análisis de lo que dicen la ley y la
+          jurisprudencia, no una opinión jurídica sobre un caso concreto.
+        </p>
         <h2>2. Su cuenta</h2>
         <p>
           La cuenta es personal. Usted cuida su acceso y es responsable de lo que se haga con ella. Puede entrar con su

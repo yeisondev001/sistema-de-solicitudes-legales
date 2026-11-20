@@ -9,15 +9,15 @@ Cada artículo es un archivo Markdown en la carpeta blog/, con sus datos arriba 
     descripcion: "Lo que sale debajo del título en Google (menos de 160 caracteres)."
     fecha: 2026-11-20
     actualizado: 2026-11-20
-    publicado: false     # borrador hasta que un abogado lo revise
-    revisado: ""         # quién lo revisó, cuando se publique
+    publicado: true      # false = borrador: no sale en la lista, ni en el sitemap, ni en Google
+    revisado: ""         # opcional: si un abogado lo revisó, su nombre
     ---
 
 El nombre del archivo es la dirección: prestaciones-laborales-republica-dominicana.md →
 /blog/prestaciones-laborales-republica-dominicana.
 
 Un borrador (publicado: false) no sale en la lista del blog ni en el sitemap, y su página lleva «noindex»: se abre
-con su dirección para que un abogado lo lea antes de publicarlo. El servidor manda el artículo completo en el HTML
+con su dirección para leerlo antes de publicarlo. El servidor manda el artículo completo en el HTML
 (para Google y los asistentes de IA que no corren JavaScript) y la app lo muestra con /api/blog/<dirección>.
 """
 import pathlib
@@ -30,6 +30,11 @@ CARPETA = pathlib.Path(__file__).parent / "blog"
 _DIRECCION = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _md = MarkdownIt("commonmark").enable("table")
 _cache: dict = {}   # archivo → (fecha de modificación, artículo)
+
+# va al final de cada artículo (lo ponen el servidor y la app): explica lo que dice la ley, no es una opinión jurídica
+AVISO_TITULO = "Análisis informativo, no opinión jurídica."
+AVISO = ("Este artículo explica lo que dicen la ley y la jurisprudencia que cita, para que se entiendan con claridad. "
+         "No es asesoría legal ni una opinión sobre un caso concreto: para su caso, consulte a un abogado.")
 
 
 def _leer(archivo: pathlib.Path) -> dict:

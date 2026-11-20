@@ -23,6 +23,8 @@ interface Articulo extends Resumen {
   publicado: boolean
   revisado: string
   html: string
+  aviso_titulo: string
+  aviso: string
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -104,7 +106,7 @@ export function ArticuloBlog() {
           </nav>
           {!a.publicado && (
             <p className="mb-6 rounded-xl border border-aviso-texto/30 bg-aviso p-4 text-[0.95rem] text-aviso-texto">
-              <strong>Borrador.</strong> Falta la revisión de un abogado: todavía no sale en el blog ni en Google.
+              <strong>Borrador.</strong> Todavía no sale en la lista del blog ni en Google.
             </p>
           )}
           <h1 className="font-heading text-[2.1rem] leading-tight font-medium md:text-[2.6rem]">{a.titulo}</h1>
@@ -117,6 +119,9 @@ export function ArticuloBlog() {
             className="lectura mt-8 max-w-none text-[1.05rem] leading-relaxed [&_a]:font-semibold [&_h2]:mt-10 [&_h2]:text-[1.5rem]"
             dangerouslySetInnerHTML={{ __html: a.html }}
           />
+          <aside className="mt-10 rounded-xl border border-papel-borde bg-card p-5 text-[0.95rem] leading-relaxed text-ink-soft">
+            <strong className="text-ink">{a.aviso_titulo}</strong> {a.aviso}
+          </aside>
         </article>
       )}
     </Marco>

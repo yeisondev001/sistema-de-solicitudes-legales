@@ -4,8 +4,7 @@ titulo_seo: "Plazo para demandar por despido en RD: 2 meses (art. 702)"
 descripcion: "Dos meses para demandar por despido o reclamar la cesantía y el preaviso, tres para lo demás: los plazos del Código de Trabajo y desde cuándo se cuentan."
 fecha: 2026-11-20
 actualizado: 2026-11-20
-# borrador hasta que un abogado lo revise: no sale en la lista, ni en el sitemap, ni en Google
-publicado: false
+publicado: true
 revisado: ""
 ---
 
@@ -67,5 +66,4 @@ Hay reglas especiales de protección (arts. 232 y 233 del Código de Trabajo). V
 **Papiniano** calcula las prestaciones dentro de la conversación, le busca las sentencias de la Suprema Corte sobre el
 caso y le redacta la demanda. [Pruébelo 5 días gratis](/entrar).
 
-*Información general basada en el Código de Trabajo (Ley 16-92) y el Código Civil de la República Dominicana. No
-sustituye la asesoría de un abogado para un caso concreto.*
+*Fuentes: Código de Trabajo (Ley 16-92) y Código Civil.*

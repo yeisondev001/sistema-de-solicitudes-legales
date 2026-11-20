@@ -4,8 +4,7 @@ titulo_seo: "Prestaciones laborales en RD: cómo se calculan (con ejemplos)"
 descripcion: "Preaviso, cesantía, vacaciones y regalía pascual paso a paso según el Código de Trabajo dominicano, con dos ejemplos calculados y una calculadora gratis."
 fecha: 2026-11-20
 actualizado: 2026-11-20
-# borrador hasta que un abogado lo revise: no sale en la lista, ni en el sitemap, ni en Google
-publicado: false
+publicado: true
 revisado: ""
 ---
 
@@ -145,5 +144,4 @@ salario y las fechas y le da cada concepto con su artículo.
 Si es abogado, **Papiniano** hace este cálculo dentro de la conversación, le busca las sentencias de la Suprema Corte
 sobre el caso y le redacta el escrito. [Pruébelo 5 días gratis](/entrar).
 
-*Información general basada en el Código de Trabajo de la República Dominicana. No sustituye la asesoría de un abogado
-para un caso concreto.*
+*Fuente: Código de Trabajo (Ley 16-92).*

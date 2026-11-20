@@ -4,8 +4,7 @@ titulo_seo: "¿Pueden despedir a una embarazada en RD? Lo que dice la ley"
 descripcion: "El Código de Trabajo protege a la trabajadora embarazada: el desahucio es nulo y el despido debe pasar por Trabajo, o el empleador paga 5 meses de salario."
 fecha: 2026-11-20
 actualizado: 2026-11-20
-# borrador hasta que un abogado lo revise: no sale en la lista, ni en el sitemap, ni en Google
-publicado: false
+publicado: true
 revisado: ""
 ---
 
@@ -69,5 +68,4 @@ meses después (art. 233).
 **Papiniano** responde con el Código de Trabajo y las sentencias de la Suprema Corte, le muestra la página exacta de cada
 cita y le redacta la demanda. [Pruébelo 5 días gratis](/entrar).
 
-*Información general basada en el Código de Trabajo (Ley 16-92) y la Ley 87-01 de la República Dominicana. No sustituye
-la asesoría de un abogado para un caso concreto.*
+*Fuentes: Código de Trabajo (Ley 16-92) y Ley 87-01 de Seguridad Social.*

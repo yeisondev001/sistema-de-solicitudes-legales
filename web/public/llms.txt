@@ -40,7 +40,21 @@ cada cita se debe verificar en la fuente oficial.
   registrarse, con las fórmulas del Código de Trabajo dominicano (preaviso, cesantía, vacaciones y regalía pascual)
 - [Calculadora de regalía pascual](https://papinianord.com/calculadora-regalia-pascual): gratis, la regalía o
   salario de Navidad según los arts. 219 a 222 del Código de Trabajo
+- [Blog](https://papinianord.com/blog): guías de derecho dominicano
 - [Términos](https://papinianord.com/terminos)
 - [Privacidad](https://papinianord.com/privacidad)
 - [Reembolso](https://papinianord.com/reembolso)
 - [Contacto](https://papinianord.com/contacto)
+
+## Guías (análisis informativo de la ley, no opinión jurídica)
+
+- [Si un ladrón entra a mi casa y lo enfrento, ¿es legítima defensa?](https://papinianord.com/blog/legitima-defensa-ladron-en-casa-republica-dominicana):
+  arts. 18 a 21 del nuevo Código Penal (Ley 74-25, consolidada con la Ley 44-26)
+- [Prestaciones laborales: cómo se calculan](https://papinianord.com/blog/prestaciones-laborales-republica-dominicana):
+  preaviso, cesantía, vacaciones y regalía pascual según el Código de Trabajo, con ejemplos
+- [Plazo para demandar por despido](https://papinianord.com/blog/plazo-demandar-despido-republica-dominicana):
+  dos meses (art. 702 del Código de Trabajo), tres para lo demás (art. 703)
+- [¿Pueden despedir a una embarazada?](https://papinianord.com/blog/despido-embarazada-republica-dominicana):
+  arts. 232 a 240 del Código de Trabajo
+- [Plazos para apelar y para la casación](https://papinianord.com/blog/plazos-apelacion-casacion-republica-dominicana):
+  Código de Procedimiento Civil, Código de Trabajo y Ley 2-23
