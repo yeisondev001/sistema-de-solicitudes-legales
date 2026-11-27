@@ -3,12 +3,14 @@
  * Son las MISMAS reglas de jurisprudencia/prestaciones.py (la que usa Papiniano por dentro): si cambia una, cambiar
  * la otra. Aquí se calcula en el navegador, sin llamar al servidor.
  *
+ *   salario mensual  el PROMEDIO de los salarios del último año, o de la fracción de año que duró (art. 85); sin horas
+ *                    extra. Si el salario cambió, cada salario pesa por los días que se ganó
  *   salario diario   salario mensual / 23.83 (el que usa el Ministerio de Trabajo), redondeado a centavos
  *   preaviso   76    3 a 6 meses: 7 días; más de 6 meses hasta 1 año: 14; más de 1 año: 28
  *   cesantía   80    3 a 6 meses: 6 días; 6 meses a 1 año: 13; 1 a 5 años: 21 por año; 5 años o más: 23 por año;
  *                    la fracción de año mayor de 3 meses: 6 días (hasta 6 meses) o 13 (más de 6)
  *   vacaciones 180   escala del art. 180 sobre los meses del año en curso (más de 5 meses: 6 días … más de 11: 12)
- *   Navidad    219   la duodécima parte de lo ganado en el año calendario
+ *   Navidad    219   la duodécima parte de lo ganado en el año calendario (con los salarios que de verdad cobró)
  *
  * Según cómo terminó el contrato (verificado contra el Código de Trabajo, leyes/codigo-de-trabajo.pdf):
  *   desahucio del empleador (arts. 75 y 80)         preaviso + cesantía + vacaciones + Navidad
@@ -82,13 +84,21 @@ export const DIAS_MES = 23.83
 
 export type Periodo = 'mes' | 'quincena' | 'semana'
 
+/** Un salario que el trabajador ganó antes del actual, desde una fecha (vacía: desde que entró) */
+export interface SalarioAnterior {
+  salario: number // en el mismo período (mes, quincena o semana) que el salario actual
+  desde: string // AAAA-MM-DD, o '' si lo ganaba desde que entró
+}
+
 export interface Datos {
-  salario: number // lo que gana en el período
+  salario: number // el salario actual (el último), en el período
   periodo: Periodo
   entrada: string // AAAA-MM-DD
   salida: string // AAAA-MM-DD
   tomoVacaciones: boolean // ya disfrutó las vacaciones del año en curso
   motivo?: Motivo // cómo terminó el contrato; sin ponerlo, desahucio
+  /** si el salario cambió: desde cuándo gana el actual, y lo que ganaba antes. Sin esto, el salario fue siempre el mismo */
+  cambios?: { actualDesde: string; anteriores: SalarioAnterior[] }
 }
 
 export interface Fila {
@@ -99,7 +109,14 @@ export interface Fila {
 }
 
 export interface Calculo {
+  /** la base del preaviso, la cesantía y las vacaciones: el promedio mensual del último año (art. 85) */
   mensual: number
+  /** el salario actual, al mes (igual a `mensual` si el salario no cambió en el último año) */
+  actual: number
+  /** el salario cambió dentro del último año: la base es un promedio */
+  promediado: boolean
+  /** lo ganado en el año calendario hasta la salida (la regalía es su doceava parte, art. 219) */
+  ganadoEnElAnio: number
   diario: number
   meses: number // tiempo trabajado, en meses con fracción
   anios: number
@@ -153,11 +170,56 @@ export function mensualDe(salario: number, periodo: Periodo) {
   return periodo === 'quincena' ? salario * 2 : periodo === 'semana' ? salario * 4.33 : salario
 }
 
+const DIA = 86_400_000
+
+/** Los tramos del salario, al mes, de la entrada a la salida. Sin cambios, uno solo con el salario actual. Un salario
+ *  anterior sin fecha corre desde la entrada; si el primero empieza después de entrar, se supone que ya lo ganaba. */
+function tramosDeSalario(d: Datos, actual: number, entrada: Date, salida: Date) {
+  const c = d.cambios
+  const desdeActual = c?.actualDesde ? fecha(c.actualDesde) : null
+  if (!c || !desdeActual || !(desdeActual > entrada) || !(desdeActual < salida)) return [{ desde: entrada, hasta: salida, mensual: actual }]
+  const lista = c.anteriores
+    .filter((a) => a.salario > 0)
+    .map((a) => ({ desde: a.desde ? fecha(a.desde) : entrada, mensual: mensualDe(a.salario, d.periodo) }))
+    .filter((a) => a.desde < desdeActual)
+  lista.push({ desde: desdeActual, mensual: actual })
+  lista.sort((x, y) => x.desde.getTime() - y.desde.getTime())
+  if (lista.length === 1) return [{ desde: entrada, hasta: salida, mensual: actual }]
+  lista[0].desde = entrada
+  return lista.map((t, i) => ({
+    desde: t.desde < entrada ? entrada : t.desde,
+    hasta: i + 1 < lista.length ? lista[i + 1].desde : salida,
+    mensual: t.mensual,
+  }))
+}
+
+/** El salario mensual promedio entre dos fechas, pesado por los días de cada tramo; null si no hay días */
+function promedioEntre(tramos: { desde: Date; hasta: Date; mensual: number }[], a: Date, b: Date) {
+  let dias = 0
+  let suma = 0
+  for (const t of tramos) {
+    const d = (Math.min(t.hasta.getTime(), b.getTime()) - Math.max(t.desde.getTime(), a.getTime())) / DIA
+    if (d > 0) {
+      dias += d
+      suma += d * t.mensual
+    }
+  }
+  return dias > 0 ? suma / dias : null
+}
+
 /** null si faltan datos o no cuadran */
 export function calcular(d: Datos): Calculo | null {
-  const mensual = mensualDe(d.salario, d.periodo)
+  const actual = mensualDe(d.salario, d.periodo)
   const meses = d.entrada && d.salida ? mesesEntre(d.entrada, d.salida) : 0
-  if (!(mensual > 0) || !(meses > 0)) return null
+  if (!(actual > 0) || !(meses > 0)) return null
+
+  // art. 85: el preaviso y la cesantía se calculan con el promedio de los salarios del último año (o de la fracción
+  // de año que duró el contrato). Con el mismo salario todo el año, el promedio es ese salario.
+  const tramos = tramosDeSalario(d, actual, fecha(d.entrada), fecha(d.salida))
+  const haceUnAnio = sumarMeses(fecha(d.salida), -12)
+  const desdeUltimoAnio = haceUnAnio > fecha(d.entrada) ? haceUnAnio : fecha(d.entrada)
+  const mensual = Math.round((promedioEntre(tramos, desdeUltimoAnio, fecha(d.salida)) ?? actual) * 100) / 100
+  const promediado = Math.abs(mensual - actual) >= 0.01
 
   const diario = Math.round((mensual / DIAS_MES) * 100) / 100
   const anios = Math.floor(meses / 12)
@@ -182,7 +244,11 @@ export function calcular(d: Datos): Calculo | null {
   const vacaciones = d.tomoVacaciones ? 0 : escalaVacaciones(meses < 12 ? meses : resto)
   const salida = fecha(d.salida)
   const mesesDelAnio = Math.min(meses, salida.getUTCMonth() + salida.getUTCDate() / 30)
-  const navidad = (mensual * mesesDelAnio) / 12
+  // art. 219: la regalía es la doceava parte de lo ganado en el año calendario: con los salarios que de verdad cobró
+  const primeroDeEnero = new Date(Date.UTC(salida.getUTCFullYear(), 0, 1))
+  const desdeEnero = primeroDeEnero > fecha(d.entrada) ? primeroDeEnero : fecha(d.entrada)
+  const ganadoEnElAnio = (promedioEntre(tramos, desdeEnero, salida) ?? actual) * mesesDelAnio
+  const navidad = ganadoEnElAnio / 12
 
   const base = motivo === 'injustificado' ? 'art. 95' : motivo === 'dimision_justificada' ? 'art. 101' : null
   const noCorresponde = (articulo: string) => ({ dias: 'no corresponde', articulo })
@@ -258,12 +324,17 @@ export function calcular(d: Datos): Calculo | null {
     {
       concepto: 'Regalía pascual (salario de Navidad)',
       articulo: 'arts. 219 y 220',
-      dias: `${Number(mesesDelAnio.toFixed(1))} de 12 meses`,
+      dias: promediado
+        ? `${pesos(ganadoEnElAnio)} ganados en el año ÷ 12`
+        : `${Number(mesesDelAnio.toFixed(1))} de 12 meses`,
       monto: navidad,
     },
   ]
   return {
     mensual,
+    actual,
+    promediado,
+    ganadoEnElAnio,
     diario,
     meses,
     anios,
