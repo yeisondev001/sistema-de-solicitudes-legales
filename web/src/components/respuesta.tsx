@@ -60,8 +60,10 @@ export function Burbuja({
   return (
     <div className="mr-6 space-y-1.5">
       <div className="flex items-center gap-2 text-[0.82rem] font-bold text-ink-soft">
-        <Papiniano className="size-7" decorativo />
-        <span className="flex-1 text-[0.9rem] text-ink">{NOMBRE_ASISTENTE}</span>
+        {/* el nombre ya está arriba: en cada respuesta basta el retrato (el nombre queda para los lectores de pantalla) */}
+        <Papiniano className="size-8" decorativo />
+        <span className="sr-only">{NOMBRE_ASISTENTE}</span>
+        <span className="flex-1" />
         {voz.disponible && turno.texto && (
           <Button
             variant="ghost"

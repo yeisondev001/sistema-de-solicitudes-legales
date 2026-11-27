@@ -381,6 +381,9 @@ export default function Asistente() {
 
   // con el escrito al lado la columna de la conversación es angosta: los botones quedan solo con su ícono
   const etiqueta = alLado ? 'sr-only' : 'sr-only sm:not-sr-only'
+  // en el celular cada herramienta lleva una palabra corta debajo del ícono: el público no adivina íconos solos
+  const enCelular = 'max-sm:h-14 max-sm:flex-col max-sm:gap-1 max-sm:px-1'
+  const corto = 'text-[0.72rem] leading-none font-normal sm:hidden'
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -392,11 +395,13 @@ export default function Asistente() {
       <div className={cn('flex min-w-0 flex-1 flex-col', alLado && 'max-w-[34rem] min-w-[22rem] basis-[38%]')}>
         {/* en el celular, mirando el escrito, el encabezado se esconde para que la hoja tenga lugar */}
         {!enEscrito && (
-          <div className="flex items-center justify-between gap-3 border-b border-papel-borde px-4 py-3 md:px-8">
-            <div className="flex min-w-0 items-center gap-3">
-              <Papiniano className="size-11" decorativo />
+          // en el celular la barra de arriba ya dice «Papiniano»: aquí van solo las herramientas, repartidas a lo ancho
+          <div className="flex items-center justify-between gap-3 border-b border-papel-borde px-2 py-2 md:px-8 md:py-3">
+            <h1 className="sr-only md:hidden">{NOMBRE_ASISTENTE}</h1>
+            <div className="hidden min-w-0 items-center gap-3 md:flex">
+              <Papiniano className="size-11 shrink-0" decorativo />
               <div className="min-w-0">
-                <h1 className="font-heading text-2xl font-medium text-ink">{NOMBRE_ASISTENTE}</h1>
+                <h1 className="truncate font-heading text-2xl font-medium text-ink">{NOMBRE_ASISTENTE}</h1>
                 {!alLado && (
                   <p className="hidden text-[0.88rem] text-ink-soft sm:block">
                     Su asistente. Pregúntele como a un colega; cada respuesta cita sus fuentes.
@@ -404,7 +409,7 @@ export default function Asistente() {
                 )}
               </div>
             </div>
-            <div className="flex gap-1">
+            <div className="flex w-full shrink-0 justify-around gap-1 md:w-auto md:justify-end">
               {hayEscrito && ancha && oculto && (
                 <Button variant="ghost" className="h-11 min-w-11 text-ink-soft" onClick={() => verEscrito()} title="Ver el escrito">
                   <FilePen /> <span className={etiqueta}>Ver el escrito</span>
@@ -413,43 +418,48 @@ export default function Asistente() {
               {voz.disponible && (
                 <Button
                   variant="ghost"
-                  className={cn('h-11 min-w-11', voz.encendida ? 'text-marca-texto' : 'text-ink-soft')}
+                  className={cn('h-11 min-w-11', enCelular, voz.encendida ? 'text-marca-texto' : 'text-ink-soft')}
                   onClick={voz.alternar}
                   aria-pressed={voz.encendida}
                   title={voz.encendida ? 'Papiniano lee cada respuesta en voz alta. Toque para apagarlo.' : 'Que Papiniano me lea cada respuesta en voz alta'}
                 >
                   {voz.encendida ? <Volume2 /> : <VolumeX />} <span className={etiqueta}>{voz.encendida ? 'Voz encendida' : 'Voz'}</span>
+                  <span aria-hidden className={corto}>Voz</span>
                 </Button>
               )}
-              <Button variant="ghost" className="h-11 min-w-11 text-ink-soft" onClick={() => setGaleria(true)} title="Modelos de escritos">
+              <Button variant="ghost" className={cn('h-11 min-w-11 text-ink-soft', enCelular)} onClick={() => setGaleria(true)} title="Modelos de escritos">
                 <FileStack /> <span className={etiqueta}>Modelos</span>
+                <span aria-hidden className={corto}>Modelos</span>
               </Button>
               {perfil.propios && (
                 <Button
                   variant="ghost"
-                  className={cn('h-11 min-w-11', caso ? 'text-marca-texto' : 'text-ink-soft')}
+                  className={cn('h-11 min-w-11', enCelular, caso ? 'text-marca-texto' : 'text-ink-soft')}
                   onClick={() => setElegirCaso(true)}
                   title="Guardar en un expediente"
                 >
                   <FolderClosed /> <span className={etiqueta}>Expediente</span>
+                  <span aria-hidden className={corto}>Expediente</span>
                 </Button>
               )}
               <Button
                 variant="ghost"
-                className={cn('h-11 min-w-11 text-ink-soft', !alLado && 'xl:hidden')}
+                className={cn('h-11 min-w-11 text-ink-soft', enCelular, !alLado && 'xl:hidden')}
                 onClick={() => setListaAbierta(true)}
                 title="Conversaciones"
               >
                 <History /> <span className={etiqueta}>Conversaciones</span>
+                <span aria-hidden className={corto}>Historial</span>
               </Button>
               <Button
                 variant="ghost"
-                className="h-11 min-w-11 text-ink-soft"
+                className={cn('h-11 min-w-11 text-ink-soft', enCelular)}
                 disabled={!mensajes.length || Boolean(pendiente)}
                 onClick={() => navegar('/papiniano')}
                 title="Nueva conversación"
               >
                 <MessageSquarePlus /> <span className={etiqueta}>Nueva conversación</span>
+                <span aria-hidden className={corto}>Nueva</span>
               </Button>
             </div>
           </div>
