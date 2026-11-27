@@ -55,7 +55,7 @@ export default function Calculadora() {
             onSubmit={(e) => e.preventDefault()}
             className="space-y-5 rounded-2xl border border-papel-borde bg-card p-6 md:p-7"
           >
-            <Campo id="calc-motivo" etiqueta="¿Cómo terminó el contrato?">
+            <Campo id="calc-motivo" etiqueta="Motivo de salida: ¿cómo terminó el contrato?">
               <select id="calc-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value as Motivo)} className={SELECT + ' w-full'}>
                 {MOTIVOS.map((m) => (
                   <option key={m.valor} value={m.valor}>{m.texto}</option>
@@ -249,11 +249,24 @@ export default function Calculadora() {
             La regalía pascual, que el Código llama salario de Navidad, es la duodécima parte de lo ganado en el año calendario. Si el contrato termina antes de diciembre, se paga la
             parte proporcional a los meses trabajados en el año.
           </p>
+          <h3>Según el motivo de salida</h3>
+          <ul>
+            <li><strong>Desahucio</strong> (la empresa termina el contrato sin alegar falta): preaviso, cesantía, vacaciones y regalía (arts. 75, 76 y 80).</li>
+            <li><strong>Despido injustificado</strong> (la empresa no prueba la falta): lo mismo, y un tribunal puede sumar hasta 6 meses de salario (art. 95).</li>
+            <li><strong>Despido justificado</strong> (la falta del art. 88 se probó): solo vacaciones y regalía.</li>
+            <li><strong>Dimisión justificada</strong> (el trabajador se va por una falta de la empresa del art. 97 y la prueba): las mismas indemnizaciones del despido injustificado (art. 101).</li>
+            <li><strong>Dimisión injustificada</strong>: solo vacaciones y regalía, y el trabajador puede deber el preaviso a la empresa (art. 102).</li>
+            <li><strong>Renuncia</strong> sin culpar a la empresa: solo vacaciones y regalía; si no dio el preaviso, puede deberlo (art. 79).</li>
+            <li><strong>Abandono</strong> (faltar dos días seguidos o dos en un mes sin permiso): es causa de despido (art. 88, ord. 11), pero la empresa debe comunicar el despido en 48 horas (art. 91); si no, se reputa sin justa causa (art. 93).</li>
+            <li><strong>Mutuo acuerdo</strong>: termina sin responsabilidad para nadie (art. 68); solo vacaciones y regalía, salvo que acuerden otra cosa.</li>
+          </ul>
+          <p>
+            La regalía pascual se paga sea cual sea el motivo de salida (art. 220).
+          </p>
           <h3>Cuándo cambia el cálculo</h3>
           <p>
-            Este cálculo es para contratos por tiempo indefinido que terminan por desahucio o despido sin causa. Si el
-            contrato era por cierto tiempo o para una obra, o si el caso está en un tribunal, el monto puede ser otro:
-            consulte a un abogado.
+            Este cálculo es para contratos por tiempo indefinido. Si el contrato era por cierto tiempo o para una obra, o
+            si el caso está en un tribunal, el monto puede ser otro: consulte a un abogado.
           </p>
         </article>
       </main>

@@ -18,6 +18,10 @@
  *   despido justificado (arts. 87 y 88)             solo vacaciones y Navidad
  *   dimisión injustificada (art. 102)               solo vacaciones y Navidad; el trabajador puede deber el preaviso
  *   renuncia sin causa (desahucio del trabajador)   solo vacaciones y Navidad; si no avisa, deberá el preaviso (art. 79)
+ *   abandono (art. 88, ord. 11)                     faltar 2 días seguidos o 2 en un mes sin permiso es causa de despido:
+ *                                                   solo vacaciones y Navidad, pero si el empleador no comunica el despido
+ *                                                   en 48 horas (art. 91) se reputa sin justa causa (arts. 93 y 95)
+ *   mutuo acuerdo (art. 68, ord. 1)                 termina sin responsabilidad: solo vacaciones y Navidad
  *   Navidad se paga «sea cual fuere la causa de la resolución» (art. 220).
  */
 
@@ -28,6 +32,8 @@ export type Motivo =
   | 'dimision_justificada'
   | 'dimision_injustificada'
   | 'renuncia'
+  | 'abandono'
+  | 'mutuo_acuerdo'
 
 export const MOTIVOS: { valor: Motivo; texto: string; ayuda: string }[] = [
   {
@@ -59,6 +65,16 @@ export const MOTIVOS: { valor: Motivo; texto: string; ayuda: string }[] = [
     valor: 'renuncia',
     texto: 'El trabajador renunció por su cuenta, sin culpar a la empresa',
     ayuda: 'Renuncia sin causa: el trabajador decide irse sin alegar ninguna falta de la empresa.',
+  },
+  {
+    valor: 'abandono',
+    texto: 'El trabajador dejó de ir al trabajo (abandono)',
+    ayuda: 'Faltar dos días seguidos, o dos días en un mismo mes, sin permiso y sin avisar la causa es motivo de despido (art. 88, ordinal 11). El contrato no termina solo: la empresa tiene que despedirlo y comunicarlo.',
+  },
+  {
+    valor: 'mutuo_acuerdo',
+    texto: 'La empresa y el trabajador acordaron terminar el contrato',
+    ayuda: 'Mutuo acuerdo: el contrato termina sin responsabilidad para ninguna de las dos partes (art. 68, ordinal 1).',
   },
 ]
 
@@ -158,6 +174,7 @@ export function calcular(d: Datos): Calculo | null {
   // el trabajador cobra preaviso y cesantía cuando termina por el empleador sin causa probada o por una dimisión justificada
   const pagaIndemnizacion = motivo === 'desahucio' || motivo === 'injustificado' || motivo === 'dimision_justificada'
   const preavisoTeorico = preaviso * (Math.round((mensual / DIAS_MES) * 100) / 100)
+  const cesantiaTeorica = cesantia * (Math.round((mensual / DIAS_MES) * 100) / 100)
   if (!pagaIndemnizacion) {
     preaviso = 0
     cesantia = 0
@@ -207,6 +224,24 @@ export function calcular(d: Datos): Calculo | null {
       monto: preavisoTeorico,
     })
   }
+  if (motivo === 'abandono') {
+    notasMotivo.push(
+      'Faltar sin permiso dos días seguidos, o dos días en un mismo mes, es causa de despido justificado (art. 88, ord. 11): no corresponden preaviso ni cesantía.',
+      'Pero el contrato no termina solo: el empleador debe despedir y comunicar el despido, con su causa, en 48 horas al trabajador y al Departamento de Trabajo (art. 91). Si no lo comunica a tiempo, el despido se reputa sin justa causa (art. 93).',
+      'Si el trabajador tuvo una causa justa para faltar, debía avisarla al empleador dentro de 24 horas (art. 58).',
+    )
+    if (preavisoTeorico + cesantiaTeorica > 0)
+      posibles.push({
+        concepto: 'Si la empresa no comunicó el despido en 48 horas',
+        articulo: 'arts. 91, 93 y 95',
+        texto: 'El despido se reputa sin justa causa: corresponden el preaviso y la cesantía, y un tribunal puede sumar los salarios desde la demanda hasta la sentencia, hasta 6 meses.',
+        monto: preavisoTeorico + cesantiaTeorica,
+      })
+  }
+  if (motivo === 'mutuo_acuerdo')
+    notasMotivo.push(
+      'Por mutuo acuerdo el contrato termina sin responsabilidad para ninguna de las partes (art. 68, ord. 1): no corresponden preaviso ni cesantía, salvo que el acuerdo diga otra cosa. Las vacaciones no disfrutadas (art. 182) y la regalía pascual (art. 220) sí se pagan.',
+    )
 
   const filas: Fila[] = [
     {
