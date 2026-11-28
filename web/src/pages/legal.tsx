@@ -113,7 +113,8 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
         <p>
           Para funcionar, el servicio usa proveedores que procesan datos por cuenta nuestra: el servidor y la base de datos
           (en Estados Unidos), Cloudflare para proteger la página contra ataques y contar las visitas a las páginas públicas
-          (sin cookies y sin datos de quién visita), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
+          (sin cookies y sin datos de quién visita), Sentry para avisarnos cuando algo falla (solo el error y la pantalla
+          donde ocurrió, nunca lo que usted escribe o sube), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
           redactar la respuesta, Google para la entrada con su cuenta y Polar para los pagos. Por eso le pedimos
           no escribir en las consultas datos personales de sus clientes.
         </p>
