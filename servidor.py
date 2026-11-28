@@ -1875,7 +1875,9 @@ def pantallas(ruta: str, request: Request):
         # los archivos de assets/ llevan su huella en el nombre (index-DwBA2pKM.js): no cambian nunca
         if ruta.startswith("assets/"):
             return FileResponse(archivo, headers={"Cache-Control": "public, max-age=31536000, immutable"})
-        return FileResponse(archivo)
+        # robots.txt, llms.txt, el ícono…: Cloudflare los guarda 5 minutos como mucho (sin esto, 4 horas), para que un
+        # cambio se vea enseguida
+        return FileResponse(archivo, headers={"Cache-Control": "public, max-age=300"})
     if (PANTALLAS / "index.html").is_file():
         limpia = ruta.strip("/")
         if limpia in PAGINAS_PUBLICAS:
