@@ -5,7 +5,7 @@ descripcion: "Penas de hasta 40 años, acumulación con tope de 60, feminicidio,
 fecha: 2026-11-28
 actualizado: 2026-11-28
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 El **nuevo Código Penal** de la República Dominicana es la **Ley 74-25, del 3 de agosto de 2025**. Sustituye al

@@ -5,7 +5,7 @@ descripcion: "Dos meses para demandar por despido o reclamar la cesantía y el p
 fecha: 2026-11-20
 actualizado: 2026-11-20
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 **Dos meses.** Las acciones por despido o por dimisión, y las de cobro del preaviso y el auxilio de cesantía,

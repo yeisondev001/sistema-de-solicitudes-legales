@@ -5,7 +5,7 @@ descripcion: "El Código de Trabajo protege a la trabajadora embarazada: el desa
 fecha: 2026-11-20
 actualizado: 2026-11-20
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 **No por el hecho de estar embarazada.** El Código de Trabajo dice que la mujer no puede ser despedida por estar

@@ -5,7 +5,7 @@ descripcion: "Preaviso, cesantía, vacaciones y regalía pascual paso a paso seg
 fecha: 2026-11-20
 actualizado: 2026-11-20
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 Cuando el empleador termina sin causa un contrato por tiempo indefinido (el **desahucio**), el trabajador recibe el

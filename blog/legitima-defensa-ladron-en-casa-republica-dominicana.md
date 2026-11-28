@@ -5,7 +5,7 @@ descripcion: "El nuevo Código Penal (Ley 74-25) dice cuándo defenderse de un l
 fecha: 2026-11-20
 actualizado: 2026-11-20
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 **Sí, en principio.** El nuevo Código Penal de la República Dominicana (Ley 74-25, vigente desde agosto de 2026)

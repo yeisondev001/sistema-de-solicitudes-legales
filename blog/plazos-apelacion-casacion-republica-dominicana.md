@@ -5,7 +5,7 @@ descripcion: "Plazos para apelar en materia civil, laboral, penal (Ley 97-25), j
 fecha: 2026-11-20
 actualizado: 2026-11-28
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 | Recurso | Plazo |

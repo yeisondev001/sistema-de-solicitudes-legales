@@ -5,7 +5,7 @@ descripcion: "Cuánto le toca de regalía pascual según el Código de Trabajo, 
 fecha: 2026-11-28
 actualizado: 2026-11-28
 publicado: true
-revisado: ""
+revisado: "Lic. Raymond Rojas"
 ---
 
 La **regalía pascual** (el **salario de Navidad**) es la **doceava parte de todo el salario ordinario que usted ganó en el
