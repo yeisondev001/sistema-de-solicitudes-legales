@@ -1706,6 +1706,14 @@ def _origen() -> str:
     return (os.environ.get("APP_URL") or "https://papinianord.com").rstrip("/")
 
 
+# Contador de visitas de Cloudflare Web Analytics: sin cookies ni datos personales. Va solo en las páginas públicas que
+# van a Google (nunca en las pantallas de la app, que salen tal cual de index.html) y cuenta solo la página a la que
+# llega cada visita («spa»: false): si después entra a la app, ya no se cuenta nada de lo que hace allí. El token es
+# público (va en el HTML de todas formas). En la computadora (fuera de Render) no se pone, para no contar las pruebas.
+CONTADOR_VISITAS = ("<script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js\" "
+                    "data-cf-beacon='{\"token\": \"500f3abc23de4ce98a6c560af1575e6b\", \"spa\": false}'></script>")
+
+
 def _pagina(titulo: str, descripcion: str, resumen: str | None, direccion: str | None, noindex: bool,
             datos: dict | None = None) -> str:
     """index.html con el título, la descripción, la dirección canónica (si la hay), «noindex» (si va) y, en lugar del
@@ -1726,6 +1734,8 @@ def _pagina(titulo: str, descripcion: str, resumen: str | None, direccion: str |
         # «</» escapado: así nada del texto puede cerrar el <script>
         extra += ('    <script type="application/ld+json">'
                   + json.dumps(datos, ensure_ascii=False).replace("</", "<\\/") + "</script>\n")
+    if not noindex and os.environ.get("RENDER"):
+        extra += f"    {CONTADOR_VISITAS}\n"
     html = html.replace("</head>", extra + "  </head>", 1)
     if resumen:
         html = re.sub(r"<noscript>.*?</noscript>", lambda m: f"<noscript>{resumen}</noscript>", html, count=1, flags=re.S)
