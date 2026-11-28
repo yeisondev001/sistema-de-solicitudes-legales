@@ -290,6 +290,31 @@ Todo con la cuenta **soportepapiniano@gmail.com** (entra con Google), en planes 
   - «Preferencias de cookies», al pie, vuelve a abrir el aviso.
   - Se ve en clarity.microsoft.com (entra con Google con soportepapiniano).
 - La política de privacidad nombra a Cloudflare, a Sentry y a Clarity, y explica las cookies.
+- **Canal de llegada de cada cuenta nueva:**
+  - `web/src/lib/canal.ts` anota, al llegar, la etiqueta `?utm_source=…&utm_campaign=…` o la página de origen (instagram, google, chatgpt…), en sessionStorage.
+  - El botón «Continuar con Google» la manda a `/api/google?canal=…`, y la cookie `google_canal` la lleva a `entrar_con_google`.
+  - Se guarda en `usuarios.origen` **solo al crear la cuenta** y se ve en «Usuarios» como «llegó por …».
+  - Para medir una campaña, compartir enlaces como `https://papinianord.com/calculadora-regalia-pascual?utm_source=instagram&utm_campaign=regalia`.
+
+## Google y las IA (28 nov)
+
+- **robots.txt:** `Allow: /api/blog` antes de `Disallow: /api/`. Sin eso, Google armaba los artículos sin texto y los tomaba por soft 404. Todo `/api/` sale con `X-Robots-Tag: noindex`.
+- Los archivos sueltos (robots.txt, llms.txt…) salen con `max-age=300`. Antes Cloudflare los guardaba 4 horas; si hace falta ya, se borra la copia en Cloudflare → Caching → Configuration → Purge Everything.
+- **Preguntas frecuentes de las calculadoras:** van en `web/src/lib/preguntas.json`, el único lugar donde se escriben. Las usan la página, el texto que leen los robots y la ficha FAQPage.
+- **Artículos nuevos:** «Regalía pascual 2026» y «Nuevo Código Penal (Ley 74-25) y Ley 44-26». El segundo trae los 27 artículos que modificó la 44-26 y las fechas de vigencia (personas jurídicas desde el 5 nov 2026, art. 31 de la 44-26).
+- Si un artículo lleva `revisado:` en el encabezado, sale «Revisado por …» en la página, en el texto para robots y en la ficha `reviewedBy`.
+- `llms.txt` tiene «Respuestas rápidas de derecho laboral» con su artículo y su enlace.
+- Search Console: se pidió la indexación de la portada, las 2 calculadoras, el blog y los 7 artículos, y se reenvió el sitemap. IndexNow avisado.
+- **Qué buscan los abogados** (autocompletado de Google en RD, 28 nov), para los próximos artículos:
+  - leyes nuevas: Código Penal 74-25, Código Procesal Penal 97-25 y Ley 2-23 de casación;
+  - plazos para apelar por materia y casación;
+  - desalojo por falta de pago (y modelo);
+  - litis sobre derechos registrados;
+  - embargo inmobiliario abreviado (Ley 189-11);
+  - divorcio por mutuo consentimiento;
+  - pensión alimentaria;
+  - acto de alguacil, referimiento y astreinte;
+  - sentencias de la SCJ buscadas por número.
 
 ## Por dónde vamos (8 nov 2026)
 
