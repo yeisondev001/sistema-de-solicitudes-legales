@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Campo, ENTRADA, SELECT } from '@/components/agenda'
 import { Antetitulo, CabeceraPublica, PiePublico } from '@/components/publico'
+import { PreguntasFrecuentes } from '@/components/preguntas'
 import { Input } from '@/components/ui/input'
 import { pesos, type Periodo } from '@/lib/prestaciones'
 import { calcularRegalia } from '@/lib/regalia'
@@ -206,6 +207,7 @@ export default function CalculadoraRegalia() {
             convenio colectivo o por decisión propia (art. 219).
           </p>
         </article>
+        <PreguntasFrecuentes pagina="calculadora-regalia-pascual" />
       </main>
       <PiePublico />
     </div>

@@ -46,8 +46,24 @@ cada cita se debe verificar en la fuente oficial.
 - [Reembolso](https://papinianord.com/reembolso)
 - [Contacto](https://papinianord.com/contacto)
 
+## Respuestas rápidas de derecho laboral dominicano (Código de Trabajo, Ley 16-92)
+
+- **¿Cuánto me toca de regalía pascual?** La doceava parte del salario ordinario ganado en el año (art. 219); con el
+  año completo, un mes de salario. Se paga a más tardar el 20 de diciembre, aunque haya terminado el contrato y sin
+  importar la causa: renuncia, despido o desahucio (art. 220). No paga impuesto sobre la renta (art. 222). Cálculo
+  exacto: https://papinianord.com/calculadora-regalia-pascual
+- **¿Cuánto me dan si me botan (desahucio)?** Preaviso (art. 76), auxilio de cesantía (art. 80), vacaciones no
+  disfrutadas y regalía pascual del año. Ejemplo: RD$ 30,000 al mes, del 1/3/2023 al 15/10/2026, total RD$ 164,749.04.
+  Cálculo exacto: https://papinianord.com/calculadora-prestaciones-laborales
+- **¿Qué me toca si renuncio?** Las vacaciones no disfrutadas y la regalía pascual del año; no el preaviso ni la
+  cesantía.
+- **¿En cuánto tiempo me pagan las prestaciones?** El preaviso y la cesantía, en 10 días; si no, un día de salario por
+  cada día de atraso (art. 86).
+
 ## Guías (análisis informativo de la ley, no opinión jurídica)
 
+- [Regalía pascual 2026: cuánto me toca y cuándo se paga](https://papinianord.com/blog/regalia-pascual-republica-dominicana):
+  arts. 219 a 222 del Código de Trabajo, con ejemplos si lo botaron, si renunció o si entró este año
 - [Si un ladrón entra a mi casa y lo enfrento, ¿es legítima defensa?](https://papinianord.com/blog/legitima-defensa-ladron-en-casa-republica-dominicana):
   arts. 18 a 21 del nuevo Código Penal (Ley 74-25, consolidada con la Ley 44-26)
 - [Prestaciones laborales: cómo se calculan](https://papinianord.com/blog/prestaciones-laborales-republica-dominicana):

@@ -1,0 +1,63 @@
+{
+  "_nota": "Preguntas frecuentes de las calculadoras, tal como la gente las hace (a Google y a las IA). Las leen la página (components/preguntas.tsx) y el servidor (servidor.py: el texto para los robots y la ficha FAQPage). Cada respuesta va con su artículo del Código de Trabajo; los ejemplos están calculados con la calculadora.",
+  "calculadora-regalia-pascual": [
+    {
+      "p": "¿Cuánto me toca de regalía pascual?",
+      "r": "La doceava parte de todo el salario ordinario que ganó en el año (art. 219 del Código de Trabajo). Si trabajó el año completo con el mismo salario, es un mes de salario: con RD$ 30,000 al mes, le tocan RD$ 30,000."
+    },
+    {
+      "p": "¿Cuánto me toca de regalía si me botan antes de diciembre?",
+      "r": "La parte del año que trabajó: lo ganado desde el 1 de enero hasta la salida, dividido entre 12 (art. 220). Por ejemplo, si trabajó de enero a octubre (10 meses) con RD$ 30,000 al mes: RD$ 300,000 ÷ 12 = RD$ 25,000. Se paga aunque el contrato haya terminado y sin importar la causa."
+    },
+    {
+      "p": "¿Si renuncio me pagan la regalía pascual?",
+      "r": "Sí. La regalía se paga sin importar cómo terminó el contrato (art. 220): renuncia, despido o desahucio. Le toca la parte del año que trabajó."
+    },
+    {
+      "p": "¿Me toca regalía si entré a trabajar este año?",
+      "r": "Sí, en proporción al tiempo trabajado (art. 220). Si entró el 1 de agosto ganando RD$ 30,000 al mes: 5 meses × RD$ 30,000 ÷ 12 = RD$ 12,500."
+    },
+    {
+      "p": "¿Hasta cuándo tienen para pagarme la regalía?",
+      "r": "Hasta el 20 de diciembre (art. 220). Si el contrato terminó, el empleador debe darle además una constancia escrita de la suma que le corresponde (art. 221)."
+    },
+    {
+      "p": "¿La regalía paga impuestos o se puede embargar?",
+      "r": "No paga impuesto sobre la renta y no se puede embargar, ceder ni vender (art. 222)."
+    },
+    {
+      "p": "¿Se cuentan las horas extra en la regalía?",
+      "r": "No. Para la regalía no cuentan las horas extraordinarias ni la participación en los beneficios de la empresa (art. 219)."
+    }
+  ],
+  "calculadora-prestaciones-laborales": [
+    {
+      "p": "¿Cuánto me dan si me botan?",
+      "r": "Si el empleador termina el contrato sin alegar causa (desahucio), le corresponden el preaviso (art. 76), el auxilio de cesantía (art. 80), las vacaciones no disfrutadas y la regalía pascual del año (art. 220). Por ejemplo, con RD$ 30,000 al mes, del 1 de marzo de 2023 al 15 de octubre de 2026: preaviso RD$ 35,249.76 (28 días), cesantía RD$ 95,677.92 (76 días), vacaciones RD$ 10,071.36 y regalía RD$ 23,750: en total RD$ 164,749.04."
+    },
+    {
+      "p": "¿Qué me toca si renuncio?",
+      "r": "Las vacaciones no disfrutadas y la regalía pascual de los meses trabajados en el año. Al renunciar no corresponden el preaviso ni la cesantía."
+    },
+    {
+      "p": "¿Qué me toca si me despiden con justa causa?",
+      "r": "Las vacaciones no disfrutadas y la regalía pascual del año (art. 220). Si el trabajador demanda y el tribunal declara injustificado el despido, el empleador debe además el preaviso, la cesantía y hasta seis meses de salario (art. 95)."
+    },
+    {
+      "p": "¿Cuántos días de preaviso me corresponden?",
+      "r": "7 días si trabajó de 3 a 6 meses; 14 días si trabajó más de 6 meses y hasta un año; 28 días si trabajó más de un año (art. 76)."
+    },
+    {
+      "p": "¿Cuántos días de cesantía me corresponden?",
+      "r": "6 días si trabajó de 3 a 6 meses; 13 días de 6 meses a un año; 21 días por cada año de 1 a 5 años; 23 días por cada año si trabajó 5 años o más (art. 80)."
+    },
+    {
+      "p": "¿Cómo se saca el salario diario?",
+      "r": "Se toma el promedio de los salarios del último año, sin horas extra (art. 85), y se divide entre 23.83."
+    },
+    {
+      "p": "¿En cuánto tiempo me tienen que pagar las prestaciones?",
+      "r": "El preaviso y la cesantía se pagan en los 10 días siguientes a la terminación del contrato. Si no, el empleador debe además un día de salario por cada día de atraso (art. 86)."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Campo, ENTRADA, SELECT } from '@/components/agenda'
+import { PreguntasFrecuentes } from '@/components/preguntas'
 import { Antetitulo, CabeceraPublica, PiePublico } from '@/components/publico'
 import { Input } from '@/components/ui/input'
 import { hoyIso } from '@/lib/fechas'
@@ -382,6 +383,7 @@ export default function Calculadora() {
             si el caso está en un tribunal, el monto puede ser otro: consulte a un abogado.
           </p>
         </article>
+        <PreguntasFrecuentes pagina="calculadora-prestaciones-laborales" />
       </main>
       <PiePublico />
     </div>

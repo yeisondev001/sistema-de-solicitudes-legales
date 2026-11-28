@@ -1685,6 +1685,15 @@ PAGINAS_PUBLICAS = {
     "contacto": ("Contacto · Papiniano", "Escríbale a Papiniano: preguntas, el plan Buffet o algo que no funciona.", None),
     "entrar": ("Entrar · Papiniano", "Entre a Papiniano con su cuenta de Gmail o con su usuario y contraseña.", None),
 }
+# Las preguntas frecuentes de las calculadoras, con las palabras con que la gente le pregunta a Google y a las IA. Las
+# mismas que muestra la página (web/src/lib/preguntas.json es el único lugar donde se escriben): van al final del texto
+# que leen los robots que no abren la calculadora y en la ficha FAQPage (_ficha_calculadora).
+_PREGUNTAS = json.loads((pathlib.Path(__file__).parent / "web" / "src" / "lib" / "preguntas.json").read_text(encoding="utf-8"))
+for _pagina in ("calculadora-prestaciones-laborales", "calculadora-regalia-pascual"):
+    _titulo, _descripcion, _resumen = PAGINAS_PUBLICAS[_pagina]
+    PAGINAS_PUBLICAS[_pagina] = (_titulo, _descripcion, _resumen + "<h2>Preguntas frecuentes</h2>" + "".join(
+        f"<h3>{escape(x['p'])}</h3><p>{escape(x['r'])}</p>" for x in _PREGUNTAS[_pagina]))
+
 # páginas públicas que Google no debe mostrar: la entrada no le sirve a quien busca
 NO_INDEXAR = {"entrar"}
 # las pantallas de la app (sin sesión piden entrar): existen, pero no son para Google. Son las mismas de RUTAS_APP en
@@ -1714,7 +1723,10 @@ def _ficha_calculadora(nombre: str, ruta: str, descripcion: str) -> dict:
          "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
          "areaServed": {"@type": "Country", "name": "República Dominicana"},
          "publisher": {"@type": "Organization", "name": "Papiniano", "url": base + "/"}},
-        _ruta_migas((nombre, ruta))]}
+        _ruta_migas((nombre, ruta)),
+        {"@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": x["p"], "acceptedAnswer": {"@type": "Answer", "text": x["r"]}}
+            for x in _PREGUNTAS.get(ruta.strip("/"), [])]}]}
 
 
 # las fichas se arman al pedir la página (usan APP_URL)
