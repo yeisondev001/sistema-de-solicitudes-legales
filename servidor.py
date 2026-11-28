@@ -91,6 +91,8 @@ async def _cabeceras_de_seguridad(request: Request, call_next):
         # lo de /api/ es de cada cuenta: que ningún intermediario (Cloudflare, un proxy) guarde una copia y se la
         # entregue a otro. Sin esto, Cloudflare guardaría por su cuenta lo que termina en .csv, .pdf o .png
         r.headers.setdefault("Cache-Control", "no-store")
+        # son datos, no páginas: Google puede leer /api/blog para armar un artículo, pero no lo muestra suelto
+        r.headers.setdefault("X-Robots-Tag", "noindex")
     return r
 
 

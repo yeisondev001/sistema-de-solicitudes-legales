@@ -1,6 +1,9 @@
 # Papiniano: todos los buscadores y los robots de inteligencia artificial pueden leer las páginas públicas
-# (Google, Bing, ChatGPT, Claude, Perplexity, Gemini…). Solo /api/ queda fuera: son datos de la app, no páginas.
+# (Google, Bing, ChatGPT, Claude, Perplexity, Gemini…). /api/ queda fuera (son datos de la app, no páginas), menos
+# /api/blog: la página de cada artículo trae su texto de ahí, y sin él Google la armaba vacía y la tomaba por
+# «Página no encontrada» (soft 404). Lo de /api/ sale además con «X-Robots-Tag: noindex»: se lee, no se indexa.
 User-agent: *
+Allow: /api/blog
 Disallow: /api/
 Allow: /
 
