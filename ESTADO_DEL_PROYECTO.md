@@ -282,7 +282,14 @@ Todo con la cuenta **soportepapiniano@gmail.com** (entra con Google), en planes 
   - **Servidor:** solo si existe la variable `SENTRY_DSN` en Render. Se manda desde `_error_inesperado`, con el número de la cuenta y nada más. El filtro `_sin_datos_del_abogado` quita el cuerpo, la parte `?…`, las cookies y los encabezados, y no van variables locales.
   - **Pantallas:** `web/src/lib/avisos.ts`, que se carga aparte y solo en papinianord.com. No graba la pantalla, no mide velocidad y no manda la consola, lo tecleado ni la parte `?…`.
   - El panel «Errores del sistema» sigue igual; Sentry además avisa y ve los fallos del navegador.
-- La política de privacidad nombra a Cloudflare y a Sentry entre los proveedores.
+- **Qué hacen los visitantes antes de tener cuenta** (Microsoft Clarity, proyecto «Papiniano (páginas públicas)», id `zkr6rcow9t`, gratis y sin límite):
+  - Muestra grabaciones y mapas de calor.
+  - Solo carga para visitantes **sin sesión** y solo si aceptan el aviso de cookies (`components/aviso-cookies.tsx`, `lib/medicion.ts`).
+  - Si la persona entra a su cuenta, se detiene; a quien tiene sesión nunca se le graba.
+  - Tapa lo que se escribe: modo «Balanced» en Settings → Masking.
+  - «Preferencias de cookies», al pie, vuelve a abrir el aviso.
+  - Se ve en clarity.microsoft.com (entra con Google con soportepapiniano).
+- La política de privacidad nombra a Cloudflare, a Sentry y a Clarity, y explica las cookies.
 
 ## Por dónde vamos (8 nov 2026)
 
