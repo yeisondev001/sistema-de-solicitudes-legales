@@ -112,7 +112,7 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
         <h2>Con quién se comparten</h2>
         <p>
           Para funcionar, el servicio usa proveedores que procesan datos por cuenta nuestra: el servidor y la base de datos
-          (en Estados Unidos), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
+          (en Estados Unidos), Cloudflare para proteger la página contra ataques, los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
           redactar la respuesta, Google para la entrada con su cuenta y Polar para los pagos. Por eso le pedimos
           no escribir en las consultas datos personales de sus clientes.
         </p>

@@ -66,6 +66,10 @@ async def _cabeceras_de_seguridad(request: Request, call_next):
     r.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=(), payment=()")
     if SEGURO:
         r.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    if request.url.path.startswith("/api/"):
+        # lo de /api/ es de cada cuenta: que ningún intermediario (Cloudflare, un proxy) guarde una copia y se la
+        # entregue a otro. Sin esto, Cloudflare guardaría por su cuenta lo que termina en .csv, .pdf o .png
+        r.headers.setdefault("Cache-Control", "no-store")
     return r
 
 
