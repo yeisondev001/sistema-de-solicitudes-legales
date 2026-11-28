@@ -6,6 +6,11 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import App from './App.tsx'
 import './index.css'
 
+// avisos de errores (Sentry, ver lib/avisos.ts): solo en la página de verdad, no en las pruebas en la computadora
+if (location.hostname === 'papinianord.com') {
+  import('@/lib/avisos').then((m) => m.iniciarAvisos()).catch(() => {})
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

@@ -51,6 +51,27 @@ FUENTES_PERMITIDAS = (
     "https://cdn.jsdelivr.net/gh/yeisondev001/sistema-de-solicitudes-legales@",   # leyes/ de este repo
 )
 
+def _sin_datos_del_abogado(evento, _pista):
+    """Lo que sale hacia Sentry: el error y dónde ocurrió, nunca lo que el abogado escribió o subió (Ley 172-13).
+    Fuera: el cuerpo del pedido, la parte «?…» de la dirección (puede llevar una búsqueda), cookies y encabezados."""
+    pedido = evento.get("request")
+    if pedido:
+        for clave in ("data", "query_string", "cookies", "headers", "env"):
+            pedido.pop(clave, None)
+        if isinstance(pedido.get("url"), str):
+            pedido["url"] = pedido["url"].split("?")[0]
+    return evento
+
+
+# Avisos de errores por correo (Sentry, cuenta de soportepapiniano@gmail.com). Solo con SENTRY_DSN puesta (en Render):
+# en la computadora no se manda nada. Sin variables locales (podrían tener el texto de un caso), sin cuerpo del pedido,
+# sin datos personales y sin medir velocidad: solo el error.
+if os.environ.get("SENTRY_DSN"):
+    import sentry_sdk
+    sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], environment="produccion", send_default_pii=False,
+                    include_local_variables=False, max_request_body_size="never", traces_sample_rate=0,
+                    before_send=_sin_datos_del_abogado)
+
 app = FastAPI(title="Papiniano", docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -85,6 +106,11 @@ async def _error_inesperado(request: Request, ex: Exception):
         uid = (cuentas.usuario_de_sesion(request.cookies.get(COOKIE, "")) or {}).get("id")
     except Exception:
         pass   # sin sesión no se sabe quién fue; el error se registra igual
+    if os.environ.get("SENTRY_DSN"):
+        import sentry_sdk
+        if uid is not None:
+            sentry_sdk.set_user({"id": str(uid)})   # solo el número de la cuenta, para contar a cuántos les pasó
+        sentry_sdk.capture_exception(ex)
     try:
         cuentas.registrar_error(request.method, request.url.path, type(ex).__name__, str(ex),
                                 "".join(traceback.format_exception(type(ex), ex, ex.__traceback__)), uid)
