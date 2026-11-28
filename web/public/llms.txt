@@ -75,5 +75,7 @@ cada cita se debe verificar en la fuente oficial.
   dos meses (art. 702 del Código de Trabajo), tres para lo demás (art. 703)
 - [¿Pueden despedir a una embarazada?](https://papinianord.com/blog/despido-embarazada-republica-dominicana):
   arts. 232 a 240 del Código de Trabajo
-- [Plazos para apelar y para la casación](https://papinianord.com/blog/plazos-apelacion-casacion-republica-dominicana):
-  Código de Procedimiento Civil, Código de Trabajo y Ley 2-23
+- [Plazos para apelar y para la casación, por materia](https://papinianord.com/blog/plazos-apelacion-casacion-republica-dominicana):
+  civil y comercial 1 mes (CPC art. 443); juzgado de paz 15 días (CPC art. 16); referimiento 15 días (Ley 834-78,
+  art. 106); laboral 1 mes (C. de Trabajo art. 621); tierras 30 días (Ley 108-05 art. 81); sentencia penal 20 días
+  hábiles (Código Procesal Penal, Ley 97-25, art. 434); casación 20 días hábiles (Ley 2-23 art. 14)
