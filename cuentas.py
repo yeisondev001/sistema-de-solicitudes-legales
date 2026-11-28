@@ -201,6 +201,8 @@ _MIGRACIONES = {
         # promociones por correo: solo si la persona lo aceptó (casilla al entrar o en Mi cuenta), y cuándo
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS promociones BOOLEAN",
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS promociones_fecha BIGINT",
+        # por qué canal llegó al crear la cuenta (instagram, google, whatsapp…): para saber qué trae abogados
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS origen TEXT",
     ],
     "sqlite": [
         "ALTER TABLE usuarios ADD COLUMN email TEXT",
@@ -303,6 +305,7 @@ _MIGRACIONES = {
         "ALTER TABLE errores ADD COLUMN resuelto INTEGER",
         "ALTER TABLE usuarios ADD COLUMN promociones INTEGER",
         "ALTER TABLE usuarios ADD COLUMN promociones_fecha INTEGER",
+        "ALTER TABLE usuarios ADD COLUMN origen TEXT",
     ],
 }
 _tablas_listas = False
@@ -455,7 +458,7 @@ def borrar_errores():
 def listar_usuarios() -> list:
     """Para el panel: el plan es el de la cuenta; si está en una oficina, el que vale es el de la oficina."""
     return _ejecutar("SELECT u.id, u.usuario, u.nombre, u.es_admin, u.activo, u.email, u.plan, u.prueba_hasta, "
-                     "u.plantillas, u.oficina_id, o.nombre AS oficina FROM usuarios u "
+                     "u.plantillas, u.oficina_id, u.origen, o.nombre AS oficina FROM usuarios u "
                      "LEFT JOIN oficinas o ON o.id = u.oficina_id ORDER BY u.id", leer=True)
 
 
@@ -569,8 +572,9 @@ def _usuario_libre(base: str) -> str:
     return nombre
 
 
-def entrar_con_google(email: str, nombre: str = "", verificado: bool = False):
-    """Entra con la cuenta de Google; la primera vez la registra en plan "prueba".
+def entrar_con_google(email: str, nombre: str = "", verificado: bool = False, origen: str = ""):
+    """Entra con la cuenta de Google; la primera vez la registra en plan "prueba", con el canal por el que llegó
+    («origen»: instagram, google, whatsapp…; solo al crearla, nunca después).
     Devuelve (usuario, token); si no puede entrar, ValueError con el motivo."""
     email = (email or "").strip().lower()
     if not email or not verificado:
@@ -580,10 +584,10 @@ def entrar_con_google(email: str, nombre: str = "", verificado: bool = False):
     filas = _ejecutar(f"{_CUENTA} WHERE lower(u.email) = %s", (email,), leer=True)
     if not filas:
         # clave vacía: estas cuentas no pueden entrar con contraseña, solo con Google
-        _ejecutar("INSERT INTO usuarios (usuario, nombre, clave, email, plan, prueba_hasta, plantillas) "
-                  "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        _ejecutar("INSERT INTO usuarios (usuario, nombre, clave, email, plan, prueba_hasta, plantillas, origen) "
+                  "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
                   (_usuario_libre(email.split("@")[0]), (nombre or "").strip(), "", email, "prueba",
-                   int(time.time()) + DIAS_PRUEBA * 86400, False))
+                   int(time.time()) + DIAS_PRUEBA * 86400, False, (origen or "")[:60] or None))
         filas = _ejecutar(f"{_CUENTA} WHERE lower(u.email) = %s", (email,), leer=True)
     motivo = _bloqueo(filas[0])
     if motivo and not por_pagar(filas[0]):

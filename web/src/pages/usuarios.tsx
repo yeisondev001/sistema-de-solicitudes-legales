@@ -79,6 +79,7 @@ export default function Usuarios() {
                           ? ` · prueba hasta ${new Date(u.prueba_hasta * 1000).toLocaleDateString('es-DO')}`
                           : ''}
                         {u.oficina && ` · en ${u.oficina} (vale el plan de la oficina)`}
+                        {u.origen && ` · llegó por ${u.origen}`}
                       </span>
                     </p>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

@@ -87,6 +87,10 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
         <h2>Qué datos guardamos</h2>
         <ul>
           <li>Su nombre y correo (de su cuenta de Google o los que usted escribe al crear la cuenta).</li>
+          <li>
+            Por qué medio llegó cuando creó la cuenta (por ejemplo, Instagram o Google), para saber qué canales
+            funcionan. Solo el nombre del medio.
+          </li>
           <li>Sus conversaciones con el asistente, para que pueda volver a abrirlas.</li>
           <li>Los documentos que usted sube a su biblioteca.</li>
           <li>

@@ -324,10 +324,12 @@ def crear_admin(datos: NuevoAdmin, respuesta: Response, request: Request):
 
 
 @app.get("/api/google")
-def google_ir(request: Request):
+def google_ir(request: Request, canal: str = ""):
     g = _google()
     if not g:
         raise HTTPException(404, "Entrar con Google no está configurado.")
+    # de dónde llegó (web/src/lib/canal.ts): solo letras, números, guiones y « · », y se guarda solo si la cuenta es nueva
+    canal = re.sub(r"[^a-z0-9_· -]", "", canal.lower())[:60].strip()
     estado = secrets.token_urlsafe(24)
     url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
         "client_id": g[0], "redirect_uri": _vuelta_google(request), "response_type": "code",
@@ -335,6 +337,8 @@ def google_ir(request: Request):
     r = RedirectResponse(url, 302)
     # el estado se compara a la vuelta: así nadie puede meter a otra persona en su cuenta
     r.set_cookie("google_estado", estado, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
+    if canal:
+        r.set_cookie("google_canal", canal, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
     return r
 
 
@@ -358,7 +362,8 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
         datos = httpx.get("https://openidconnect.googleapis.com/v1/userinfo", timeout=20,
                           headers={"Authorization": f"Bearer {tok.json()['access_token']}"}).json()
         u, token = cuentas.entrar_con_google(datos.get("email", ""), datos.get("name", ""),
-                                             bool(datos.get("email_verified")))
+                                             bool(datos.get("email_verified")),
+                                             origen=request.cookies.get("google_canal", ""))
     except ValueError as ex:
         return volver(str(ex))
     except Exception:
@@ -366,6 +371,7 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
     _cuenta_nueva(request)
     r = RedirectResponse("/", 302)
     r.delete_cookie("google_estado", path="/")
+    r.delete_cookie("google_canal", path="/")
     _poner_sesion(r, token)
     return r
 
@@ -1819,7 +1825,14 @@ def _blog_articulo_html(a: dict) -> str:
              "datePublished": a["fecha"], "dateModified": a["actualizado"], "inLanguage": "es-DO",
              "mainEntityOfPage": direccion, "author": papiniano, "publisher": papiniano},
             _ruta_migas(("Blog", "/blog"), (a["titulo"], f"/blog/{a['slug']}"))]}
-    cuerpo = (f'<article><h1>{escape(a["titulo"])}</h1>{a["html"]}'
+        if a["revisado"]:
+            # el abogado que lo revisó: lo leen Google y las IA para saber que el contenido tiene un responsable
+            ficha["@graph"].append({"@type": "WebPage", "@id": direccion, "url": direccion,
+                                    "reviewedBy": {"@type": "Person", "name": a["revisado"]},
+                                    "lastReviewed": a["actualizado"]})
+    revisado = (f'<p>Revisado por {escape(a["revisado"])} · actualizado el {escape(a["actualizado"])}</p>'
+                if a["revisado"] else "")
+    cuerpo = (f'<article><h1>{escape(a["titulo"])}</h1>{revisado}{a["html"]}'
               f'<aside><p><strong>{blog.AVISO_TITULO}</strong> {blog.AVISO}</p></aside></article>')
     return _pagina(f'{a["titulo_seo"]} · Papiniano', a["descripcion"], cuerpo, direccion, not a["publicado"], ficha)
 

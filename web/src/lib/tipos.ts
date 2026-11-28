@@ -185,6 +185,8 @@ export interface Usuario {
   oficina_id: number | null
   /** nombre de su oficina; si tiene, el plan que vale es el de la oficina */
   oficina: string
+  /** por qué canal llegó al crear la cuenta con Google (instagram, google, whatsapp · campaña…); vacío si no se sabe */
+  origen?: string | null
 }
 
 export interface Audiencia {

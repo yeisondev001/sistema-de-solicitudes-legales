@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, ErrorApi } from '@/lib/api'
+import { canal } from '@/lib/canal'
 import type { Entrada as DatosEntrada, Perfil } from '@/lib/tipos'
 import { cn } from '@/lib/utils'
 
@@ -247,7 +248,7 @@ function Entrar({ datos, alEntrar, errorInicial }: { datos: DatosEntrada; alEntr
       {datos.google && (
         <>
           <a
-            href="/api/google"
+            href={canal() ? `/api/google?canal=${encodeURIComponent(canal())}` : '/api/google'}
             className="flex h-12 items-center justify-center gap-3 rounded-lg border border-[#747775] bg-white text-base font-bold text-[#1F1F1F] transition-colors hover:bg-[#F7F8F8]"
           >
             <img src="/google_g.svg" alt="" className="size-5" />
