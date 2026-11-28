@@ -62,6 +62,10 @@ cada cita se debe verificar en la fuente oficial.
 
 ## Guías (análisis informativo de la ley, no opinión jurídica)
 
+- [Demanda en desalojo por falta de pago, paso a paso](https://papinianord.com/blog/desalojo-falta-de-pago-republica-dominicana):
+  juez de paz (CPC art. 1, párrafo 2); el inquilino puede pagar hasta la audiencia (Decreto 4807 arts. 12 y 13); la
+  sentencia no se ejecuta antes de 15 días de notificada (art. 3); ya no se exige el recibo del Banco Agrícola para
+  demandar (TC/0208/21 anuló el art. 8 de la Ley 4314)
 - [Nuevo Código Penal (Ley 74-25): los cambios más importantes y la Ley 44-26](https://papinianord.com/blog/nuevo-codigo-penal-dominicano-ley-74-25):
   vigente desde agosto de 2026; penas de hasta 40 años y tope de 60 en concurso; feminicidio y sicariato; personas
   jurídicas responsables desde el 5 de noviembre de 2026; los 27 artículos que modificó la Ley 44-26
