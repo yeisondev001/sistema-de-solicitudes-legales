@@ -1,7 +1,7 @@
 ---
 titulo: "Demanda en desalojo por falta de pago en República Dominicana: paso a paso"
 titulo_seo: "Desalojo por falta de pago en RD: paso a paso (2026)"
-descripcion: "Cómo se demanda el desalojo por falta de pago: el juez de paz, cuándo el inquilino puede pagar, los 15 días antes de ejecutar y el recibo del Banco Agrícola."
+descripcion: "Desalojo por falta de pago: el juez de paz, cuándo puede pagar el inquilino, los 15 días antes de ejecutar y el recibo del Banco Agrícola."
 fecha: 2026-11-28
 actualizado: 2026-11-28
 publicado: true
