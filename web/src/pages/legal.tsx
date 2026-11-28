@@ -114,7 +114,8 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           Para funcionar, el servicio usa proveedores que procesan datos por cuenta nuestra: el servidor y la base de datos
           (en Estados Unidos), Cloudflare para proteger la página contra ataques y contar las visitas a las páginas públicas
           (sin cookies y sin datos de quién visita), Sentry para avisarnos cuando algo falla (solo el error y la pantalla
-          donde ocurrió, nunca lo que usted escribe o sube), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
+          donde ocurrió, nunca lo que usted escribe o sube), Microsoft Clarity en las páginas públicas si usted lo
+          acepta (ver «Cookies»), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
           redactar la respuesta, Google para la entrada con su cuenta y Polar para los pagos. Por eso le pedimos
           no escribir en las consultas datos personales de sus clientes.
         </p>
@@ -127,7 +128,13 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           y la agenda se quedan en la oficina.
         </p>
         <h2>Cookies</h2>
-        <p>Usamos una sola cookie, la que mantiene abierta su sesión. No usamos cookies de publicidad ni de seguimiento.</p>
+        <p>
+          Dentro de la app usamos una sola cookie, la que mantiene abierta su sesión. En las páginas públicas (la portada,
+          las calculadoras, el blog y la entrada), y solo si usted lo acepta en el aviso, usamos Microsoft Clarity para
+          ver de forma anónima cómo se navegan (clics y desplazamiento) y mejorarlas. Clarity pone sus propias cookies y
+          tapa lo que usted escribe. No se usa cuando usted tiene la sesión abierta. Puede cambiar su respuesta cuando
+          quiera en «Preferencias de cookies», al pie de la página. No usamos cookies de publicidad.
+        </p>
         <h2>Sus derechos</h2>
         <p>
           Puede pedir ver, corregir o borrar sus datos, o cerrar su cuenta, escribiendo a {CORREO}. Las conversaciones y

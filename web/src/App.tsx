@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { AvisoCookies } from '@/components/aviso-cookies'
 import { api, SESION_TERMINADA } from '@/lib/api'
 import { ContextoSesion, type Sesion } from '@/lib/sesion'
 import { aplicarColores, aplicarLetra } from '@/lib/tema'
@@ -117,9 +118,12 @@ export default function App() {
   ]
 
   // sin sesión: la página pública en /, la entrada en /entrar, las pantallas de la app piden entrar y cualquier otra
-  // dirección es la página 404
+  // dirección es la página 404. Solo aquí va el aviso de cookies de Clarity (lo que hacen antes de tener cuenta);
+  // al entrar a la cuenta este bloque desaparece y Clarity se detiene.
   if (!sesion)
     return (
+      <>
+      <AvisoCookies />
       <Routes>
         {legales}
         <Route index element={<Inicio />} />
@@ -139,6 +143,7 @@ export default function App() {
         ))}
         <Route path="*" element={<NoEncontrada />} />
       </Routes>
+      </>
     )
 
   // la prueba terminó o el plan venció: solo la pantalla de pago (todo lo demás pediría un plan activo)

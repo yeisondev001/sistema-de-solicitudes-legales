@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Logo } from '@/components/logo'
+import { abrirAvisoCookies } from '@/lib/medicion'
 import { NOMBRE_APP } from '@/lib/tema'
 
 /** Arriba de las páginas públicas: el logo, el menú y los botones para entrar o empezar. */
@@ -74,7 +75,10 @@ export function PiePublico() {
       </div>
       <div className="border-t border-papel-borde">
         <p className="mx-auto max-w-[1240px] px-5 py-5 text-[0.85rem] text-ink-soft md:px-6">
-          © {ANIO} {NOMBRE_APP}. Hecho en República Dominicana. Datos protegidos según la Ley 172-13.
+          © {ANIO} {NOMBRE_APP}. Hecho en República Dominicana. Datos protegidos según la Ley 172-13. ·{' '}
+          <button type="button" onClick={abrirAvisoCookies} className="underline-offset-2 hover:text-marca-texto hover:underline">
+            Preferencias de cookies
+          </button>
         </p>
       </div>
     </footer>
