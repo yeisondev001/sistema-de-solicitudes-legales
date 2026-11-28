@@ -428,7 +428,10 @@ mandan promociones.
   el navegador (llevan su huella en el nombre).
 - **Google Search Console:** verificado el 19 nov con un registro TXT en Hostinger (cuenta de Google de yeison; no
   borrar ese registro). Ahí se manda el `sitemap.xml` y se pide indexar cada página nueva.
-- **Bing (y ChatGPT, que busca con Bing):** por IndexNow, sin cuenta. La clave es el archivo
+- **Bing Webmaster Tools (28 nov):** cuenta con soportepapiniano@gmail.com (entra con Google), sitio verificado con el
+  registro `CNAME 9fa83be7f52ec6a7fe5f40fb3fbd2e88 → verify.bing.com` en Cloudflare, sin proxy (no borrarlo). Ahí se
+  ve el sitemap y se mandan páginas en «URL Submission» (100 al día; Google, unas 10). El 28 nov se mandaron las 16.
+- **Bing (y ChatGPT, que busca con Bing):** además, por IndexNow, sin cuenta. La clave es el archivo
   `web/public/582303ee1c04c4cb02a788c1a7354e34.txt`; para avisar de páginas nuevas o cambiadas:
   `curl -X POST https://api.indexnow.org/indexnow -H "Content-Type: application/json" -d '{"host":"papinianord.com","key":"582303ee1c04c4cb02a788c1a7354e34","urlList":["https://papinianord.com/"]}'`
 
