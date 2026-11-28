@@ -255,6 +255,35 @@ Falta, en orden:
 - **Fábricas de cuentas de prueba:** máximo 20 cuentas nuevas de Google por hora desde la misma IP (`/oauth_callback`).
 - El resto ya estaba: las cuentas por contraseña solo las crea el administrador, la prueba tiene tope por día, y el Google OAuth valida el `state` a la vuelta.
 
+## Cloudflare, contador de visitas y avisos de errores (28 nov)
+
+Todo con la cuenta **soportepapiniano@gmail.com** (entra con Google), en planes gratis.
+
+- **Cloudflare delante del dominio.** El DNS de papinianord.com pasó de Hostinger a Cloudflare (`isaac.ns.cloudflare.com` y `perla.ns.cloudflare.com`). El dominio sigue comprado y se renueva en Hostinger (cuenta de yeisonrojas03). Los registros en Cloudflare:
+  - `CNAME @` y `CNAME www` → `sistema-de-solicitudes-legales.onrender.com`, los dos con la nube naranja («Proxied»). Con la nube naranja, un `A` hacia la IP de Render daría el error 1000.
+  - El `TXT` de Google Search Console, que no se debe borrar.
+  - SSL/TLS en **Full**, como pide Render. «Always Use HTTPS» encendido y TLS 1.2 como mínimo.
+  - Para volver atrás: en Hostinger, poner otra vez `nova.dns-parking.com` y `cosmos.dns-parking.com`. La copia de los registros viejos está en el respaldo del dueño (`dns-hostinger-2026-11-28.txt`).
+  - Si Render vuelve a pedir verificar un dominio («Waiting for DNS»): en Cloudflare poner ese registro en «DNS only», pulsar Verify en Render (Settings → Custom Domains) y volver a la nube naranja.
+- **Reglas de Cloudflare** (Security → Security rules):
+  - **Bloqueo** de los robots que buscan fallas: rutas con `/wp-`, `.php`, `/.env`, `/.git`, `phpmyadmin` o `xmlrpc`.
+  - **Límite de intentos:** más de 5 pedidos en 10 s desde la misma IP a `/api/entrar` o `/api/crear-admin` se bloquean 10 s. Se suma al candado del servidor.
+  - La protección administrada de Cloudflare y la protección contra DDoS vienen encendidas.
+  - **«Bot Fight Mode» apagado a propósito:** en el plan gratis no admite excepciones, y bloquearía a cron-job.org y los avisos de pago de Polar (`/api/pagos/aviso`).
+  - Los robots de IA y de buscadores tienen permiso, y el `robots.txt` es el nuestro («Bot Preference Sync» apagado).
+  - El tablero con lo que se bloqueó está en Security → Analytics.
+- **Cache:** todo lo de `/api/` sale con `Cache-Control: no-store` (middleware `_cabeceras_de_seguridad`). Así Cloudflare no guarda copias de datos de una cuenta: guardaría por su cuenta, por ejemplo, el `.csv` de promociones.
+- **Contador de visitas** (Cloudflare Web Analytics, sin cookies):
+  - El servidor (`CONTADOR_VISITAS` en `_pagina`) lo pone solo en las páginas públicas que van a Google, y solo en Render. Las pantallas de la app no lo llevan.
+  - Con `"spa": false` cuenta la página por la que llega cada visita y nada de lo que hace después.
+  - Se ve en Cloudflare → Analytics → Web analytics.
+- **Avisos de errores** (Sentry, organización `papiniano`, proyectos `papiniano-servidor` y `papiniano-web`):
+  - Manda un correo a soportepapiniano cuando aparece un error nuevo, vuelve uno viejo o uno va en aumento.
+  - **Servidor:** solo si existe la variable `SENTRY_DSN` en Render. Se manda desde `_error_inesperado`, con el número de la cuenta y nada más. El filtro `_sin_datos_del_abogado` quita el cuerpo, la parte `?…`, las cookies y los encabezados, y no van variables locales.
+  - **Pantallas:** `web/src/lib/avisos.ts`, que se carga aparte y solo en papinianord.com. No graba la pantalla, no mide velocidad y no manda la consola, lo tecleado ni la parte `?…`.
+  - El panel «Errores del sistema» sigue igual; Sentry además avisa y ve los fallos del navegador.
+- La política de privacidad nombra a Cloudflare y a Sentry entre los proveedores.
+
 ## Por dónde vamos (8 nov 2026)
 
 - **En GitHub:** `master` tiene el chat, las plantillas por cuenta y el cuaderno de Kaggle. **En Render puede seguir la versión anterior** hasta que se haga *Deploy latest commit*.
