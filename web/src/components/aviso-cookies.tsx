@@ -30,23 +30,23 @@ export function AvisoCookies() {
   }
 
   return (
+    // corto a propósito: los detalles (Clarity, qué se tapa, que no se usa en la app) están en «Más información»
     <section
       aria-label="Aviso de cookies"
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-papel-borde bg-card p-4 shadow-lg sm:inset-x-6 sm:bottom-6 sm:p-5"
+      className="fixed inset-x-3 bottom-3 z-50 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-papel-borde bg-card px-4 py-3 shadow-lg sm:right-auto sm:left-5 sm:max-w-md"
     >
-      <p className="text-[0.95rem] leading-relaxed text-ink">
-        Para mejorar estas páginas usamos Microsoft Clarity, que registra de forma anónima cómo se navegan (clics y
-        desplazamiento). Usa cookies y tapa lo que usted escribe. No se usa dentro de la app.{' '}
-        <Link to="/privacidad" className="font-bold text-marca-texto underline-offset-2 hover:underline">
+      <p className="min-w-0 flex-1 basis-56 text-[0.92rem] text-ink">
+        Usamos cookies para mejorar esta página.{' '}
+        <Link to="/privacidad" className="text-marca-texto underline underline-offset-2">
           Más información
         </Link>
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="outline" className="h-11 flex-1 border-regla px-5 text-ink" onClick={() => responder('si')}>
+      <div className="flex gap-2">
+        <Button variant="outline" className="h-10 border-regla px-4 text-ink" onClick={() => responder('si')}>
           Aceptar
         </Button>
-        <Button variant="outline" className="h-11 flex-1 border-regla px-5 text-ink" onClick={() => responder('no')}>
-          No, gracias
+        <Button variant="outline" className="h-10 border-regla px-4 text-ink" onClick={() => responder('no')}>
+          No
         </Button>
       </div>
     </section>
