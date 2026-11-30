@@ -10,6 +10,7 @@ import { Antetitulo, CabeceraPublica, PiePublico } from '@/components/publico'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { VideoPapiniano } from '@/components/video-papiniano'
 import { api } from '@/lib/api'
+import PREGUNTAS from '@/lib/preguntas.json'
 import type { Entrada } from '@/lib/tipos'
 import { useTitulo } from '@/lib/titulo'
 import { cn } from '@/lib/utils'
@@ -151,27 +152,10 @@ export const planes = (_prueba: Prueba) => [
  *  { nombre: 'Lic. Nombre Apellido', cargo: 'Abogado litigante, Santo Domingo', texto: 'Lo que dijo, tal cual.' } */
 const TESTIMONIOS: { nombre: string; cargo: string; texto: string }[] = []
 
-const preguntas = (p: Prueba): [string, string][] => [
-  ['¿Papiniano reemplaza al abogado?',
-    'No. Es una herramienta de apoyo: busca, lee y resume por usted, pero el criterio es suyo. Por eso cada respuesta trae sus citas, para que las verifique en la fuente oficial antes de usarlas.'],
-  ['¿De dónde salen las sentencias y las leyes?',
-    'Las sentencias salen del Boletín Judicial de la Suprema Corte de Justicia y las leyes de sus textos oficiales. Cuando Papiniano cita algo, usted puede abrir la página exacta del PDF sin salir de la app.'],
-  ['¿Se puede equivocar?',
-    'Sí, como cualquier herramienta de inteligencia artificial. Por eso responde con lo que encontró en las fuentes y le muestra de dónde lo sacó. Los montos de prestaciones no los calcula la IA: salen de las fórmulas fijas del Código de Trabajo.'],
-  ['¿Quién ve los documentos que subo?',
-    'Solo usted. Se usan para buscar cuando usted pregunta, y los puede quitar cuando quiera. Le pedimos no escribir en las consultas datos personales de sus clientes.'],
-  ['¿Qué pasa cuando termina la prueba gratis?',
-    `La prueba dura ${p.dias} días, con todo incluido, y no pide tarjeta. Al terminar, elige Aspirante, Abogado o Buffet para seguir; si no, la cuenta queda en pausa y no se le cobra nada.`],
-  ['¿Cómo se paga y cómo cancelo?',
-    'Con tarjeta, a través de Polar, cada mes o una vez al año (el año sale a precio de diez meses). Puede cancelar cuando quiera desde su cuenta y conserva el acceso hasta el final del período pagado.'],
-  ['¿Hay un límite de consultas?',
-    'Cada plan tiene un máximo de consultas por día y de escritos por mes, pensado para el trabajo normal de un abogado: el Aspirante es para consultar de vez en cuando y el Abogado alcanza para el trabajo de todos los días. Si llega al máximo, Papiniano le avisa y al día o al mes siguiente puede seguir.'],
-  ['¿Cómo funciona el plan Buffet?',
-    'La oficina paga US$219 al mes y lo usan hasta 10 abogados, el dueño entre ellos. El dueño agrega a sus abogados con su correo y ve cuánto usa Papiniano cada uno, nunca lo que pregunta. Si su oficina tiene más de 10 abogados, escríbanos.'],
-  ['¿Por qué se llama Papiniano?',
-    'Por Emilio Papiniano (siglo III), el jurista más respetado de Roma: cuando los grandes juristas no se ponían de acuerdo, la ley mandaba seguir su opinión.'],
-  ['¿Funciona en el celular?', 'Sí. Funciona en el navegador de la computadora, la tableta y el celular, sin instalar nada.'],
-]
+/** Las preguntas frecuentes: se escriben en lib/preguntas.json, porque el servidor pone el mismo texto para los robots
+ *  que no ejecutan JavaScript (y en la ficha FAQPage). {dias} son los días de la prueba gratis */
+const preguntas = (p: Prueba): [string, string][] =>
+  PREGUNTAS.inicio.map(({ p: pregunta, r }) => [pregunta, r.replaceAll('{dias}', String(p.dias))])
 
 /**
  * La página pública: lo primero que ve quien llega. La entrada es otra página (/entrar).

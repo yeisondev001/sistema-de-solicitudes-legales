@@ -1700,6 +1700,89 @@ for _pagina in ("calculadora-prestaciones-laborales", "calculadora-regalia-pascu
     PAGINAS_PUBLICAS[_pagina] = (_titulo, _descripcion, _resumen + "<h2>Preguntas frecuentes</h2>" + "".join(
         f"<h3>{escape(x['p'])}</h3><p>{escape(x['r'])}</p>" for x in _PREGUNTAS[_pagina]))
 
+
+def _preguntas_portada() -> list[dict]:
+    """Las preguntas frecuentes de la portada (las mismas de pages/inicio.tsx), con los días de la prueba gratis."""
+    return [{"p": x["p"], "r": x["r"].replace("{dias}", str(cuentas.DIAS_PRUEBA))} for x in _PREGUNTAS["inicio"]]
+
+
+def _resumen_portada() -> str:
+    """Lo que leen de la portada los robots que no ejecutan JavaScript (ChatGPT, Claude, Perplexity…): qué es Papiniano,
+    qué hace, qué fuentes tiene, los planes, las guías del blog y las preguntas frecuentes. Sin esto solo veían unas 200
+    palabras. Es lo mismo que dice la portada (pages/inicio.tsx) y public/llms.txt: si cambia algo allí, cambiarlo aquí."""
+    base = _origen()
+    guias = "".join(f'<li><a href="{base}/blog/{a["slug"]}">{escape(a["titulo"])}</a>: {escape(a["descripcion"])}</li>'
+                    for a in blog.articulos())
+    return (
+        "<h1>Papiniano: asistente jurídico con IA para abogados de República Dominicana</h1>"
+        "<p>Papiniano es la oficina digital con inteligencia artificial para abogados dominicanos. Al asistente Papiniano "
+        "se le pregunta como a un colega: responde con las sentencias de la Suprema Corte de Justicia y las leyes "
+        "dominicanas, muestra la página exacta del documento oficial de cada cita y redacta el escrito (instancias, "
+        "recursos y otros) en Word o PDF. Además guarda cada caso en su expediente y lleva la agenda de audiencias y "
+        "plazos.</p>"
+        "<h2>Qué hace</h2><ul>"
+        "<li><strong>Papiniano, el asistente:</strong> responde con la jurisprudencia, la ley que aplica y su análisis, "
+        "redacta el escrito en una hoja al lado de la conversación y saca las prestaciones laborales con las reglas del "
+        "Código de Trabajo.</li>"
+        "<li><strong>Biblioteca:</strong> las sentencias y las leyes de donde Papiniano saca cada respuesta; abre la "
+        "página del PDF oficial ahí mismo. También los documentos propios del abogado, que solo él ve.</li>"
+        "<li><strong>Modelos:</strong> el abogado busca el escrito que necesita y Papiniano lo redacta con él a partir de "
+        "ese modelo.</li>"
+        "<li><strong>Expedientes:</strong> una carpeta por caso con sus fechas, sus documentos y lo trabajado con "
+        "Papiniano.</li>"
+        "<li><strong>Agenda:</strong> audiencias, plazos y reuniones, con aviso de lo que viene en la semana.</li>"
+        "</ul>"
+        "<h2>Las fuentes que consulta, por materia</h2><ul>"
+        "<li><strong>Tierras:</strong> Ley 108-05 de Registro Inmobiliario y sus reglamentos de 2022 (constancias "
+        "anotadas, condominios, urbanización y bien de familia) y las sentencias de la Tercera Sala. Por ejemplo: "
+        "«¿Qué requisitos pide el reglamento para aprobar un deslinde?».</li>"
+        "<li><strong>Laboral:</strong> el Código de Trabajo (Ley 16-92), artículo por artículo, y las sentencias de la "
+        "Tercera Sala. Los montos de las prestaciones salen de las fórmulas del Código de Trabajo, no de la inteligencia "
+        "artificial.</li>"
+        "<li><strong>Civil:</strong> el Código Civil, el Código de Procedimiento Civil, la Ley 189-11 de fideicomiso e "
+        "hipotecas y las sentencias de la Primera Sala. Por ejemplo: «¿Qué plazo tengo para apelar una sentencia "
+        "civil?».</li>"
+        "<li><strong>Penal:</strong> el nuevo Código Penal (Ley 74-25), el anterior para comparar y las sentencias de la "
+        "Segunda Sala. Por ejemplo: «¿Qué cambió en la legítima defensa con el nuevo Código Penal?».</li>"
+        "</ul>"
+        "<h2>En qué se diferencia de un chat general de inteligencia artificial</h2><ul>"
+        "<li>Tiene cargado el Boletín Judicial de la Suprema Corte de Justicia, de todas las salas; un chat general busca "
+        "en internet o responde de memoria.</li>"
+        "<li>Cada cita abre la página del PDF oficial, para verificarla en un clic.</li>"
+        "<li>Cita lo que encontró en las fuentes, en vez de números de sentencia o fechas que solo parecen reales.</li>"
+        "<li>Solo derecho dominicano, con el nuevo Código Penal, sin mezclar leyes de otros países.</li>"
+        "</ul>"
+        "<h2>Planes (en dólares)</h2><ul>"
+        "<li><strong>Aspirante:</strong> US$29 al mes o US$290 al año, para el abogado que busca sentencias y leyes de "
+        "vez en cuando, con escritos cada mes usando los modelos de Papiniano.</li>"
+        "<li><strong>Abogado:</strong> US$59 al mes o US$590 al año, para el abogado que litiga y redacta cada semana: "
+        "más consultas y escritos, sus propios modelos y documentos, expedientes y agenda.</li>"
+        "<li><strong>Buffet:</strong> US$219 al mes o US$2,190 al año, para oficinas de hasta 10 abogados, el dueño "
+        "incluido, con una sola factura y expedientes y agenda compartidos.</li>"
+        "</ul>"
+        f"<p>Prueba gratis de {cuentas.DIAS_PRUEBA} días, sin tarjeta, entrando con Gmail. Funciona en el navegador de la "
+        "computadora, la tableta y el celular, sin instalar nada.</p>"
+        "<h2>Privacidad</h2>"
+        "<p>Los documentos del abogado son suyos: solo él los ve y los puede quitar cuando quiera. Los datos personales "
+        "de sus clientes no se le mandan a la inteligencia artificial: los escritos dejan esos datos por llenar y el "
+        "abogado los completa en la app, según la Ley 172-13 de protección de datos personales.</p>"
+        "<h2>Herramientas gratis, sin registrarse</h2><ul>"
+        f'<li><a href="{base}/calculadora-prestaciones-laborales">Calculadora de prestaciones laborales</a>: preaviso, '
+        "cesantía, vacaciones y regalía pascual con las fórmulas del Código de Trabajo.</li>"
+        f'<li><a href="{base}/calculadora-regalia-pascual">Calculadora de regalía pascual</a>: el salario de Navidad '
+        "según los arts. 219 a 222 del Código de Trabajo.</li>"
+        "</ul>"
+        + (f'<h2>Guías de derecho dominicano</h2><ul>{guias}</ul><p><a href="{base}/blog">Todas las guías del '
+           "blog</a></p>" if guias else "")
+        + "<h2>Preguntas frecuentes</h2>"
+        + "".join(f"<h3>{escape(x['p'])}</h3><p>{escape(x['r'])}</p>" for x in _preguntas_portada())
+        + "<p>Papiniano es una herramienta de apoyo: no reemplaza al abogado y cada cita se debe verificar en la fuente "
+        "oficial.</p>"
+        f'<p><a href="{base}/entrar">Probar gratis</a> · <a href="{base}/blog">Blog</a> · '
+        f'<a href="{base}/terminos">Términos</a> · <a href="{base}/privacidad">Privacidad</a> · '
+        f'<a href="{base}/contacto">Contacto</a></p>')
+
+
 # páginas públicas que Google no debe mostrar: la entrada no le sirve a quien busca
 NO_INDEXAR = {"entrar"}
 # las pantallas de la app (sin sesión piden entrar): existen, pero no son para Google. Son las mismas de RUTAS_APP en
@@ -1735,8 +1818,12 @@ def _ficha_calculadora(nombre: str, ruta: str, descripcion: str) -> dict:
             for x in _PREGUNTAS.get(ruta.strip("/"), [])]}]}
 
 
-# las fichas se arman al pedir la página (usan APP_URL)
+# las fichas se arman al pedir la página (usan APP_URL). La de la portada, además de la de index.html (qué es Papiniano),
+# lleva sus preguntas frecuentes
 DATOS_PAGINA = {
+    "": lambda: {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": x["p"], "acceptedAnswer": {"@type": "Answer", "text": x["r"]}}
+        for x in _preguntas_portada()]},
     "calculadora-prestaciones-laborales": lambda: _ficha_calculadora(
         "Calculadora de prestaciones laborales", "/calculadora-prestaciones-laborales",
         "Preaviso, cesantía, vacaciones y regalía pascual según el Código de Trabajo dominicano."),
@@ -1793,6 +1880,8 @@ def _indice(ruta) -> str:
     if ruta not in _INDICE:
         es_404 = ruta is NO_404
         titulo, descripcion, resumen = PAGINA_404 if es_404 else PAGINAS_PUBLICAS[ruta]
+        if ruta == "":
+            resumen = _resumen_portada()   # se arma aquí: lleva la lista de las guías del blog
         datos = None if es_404 or ruta not in DATOS_PAGINA else DATOS_PAGINA[ruta]()
         _INDICE[ruta] = _pagina(titulo, descripcion, resumen, None if es_404 else f"{_origen()}/{ruta}",
                                 es_404 or ruta in NO_INDEXAR, datos)
@@ -1853,7 +1942,9 @@ def blog_articulo(slug: str):
             "aviso_titulo": blog.AVISO_TITULO, "aviso": blog.AVISO}
 
 
-@app.get("/sitemap.xml")
+# GET y HEAD: los vigilantes de disponibilidad y algunos buscadores preguntan primero con HEAD (solo las cabeceras);
+# con solo GET recibían «405 Method Not Allowed»
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap():
     """La lista de páginas para Google: las públicas fijas y los artículos publicados del blog (se arma sola)."""
     base = _origen()
@@ -1873,7 +1964,7 @@ def sitemap():
     return Response(xml, media_type="application/xml", headers={"Cache-Control": "no-cache"})
 
 
-@app.get("/{ruta:path}")
+@app.api_route("/{ruta:path}", methods=["GET", "HEAD"])
 def pantallas(ruta: str, request: Request):
     """Las pantallas ya armadas (npm run build). Cualquier dirección que no sea un archivo abre la app."""
     if ruta.startswith("api/"):

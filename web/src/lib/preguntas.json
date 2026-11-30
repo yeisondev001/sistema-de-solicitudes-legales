@@ -1,5 +1,47 @@
 {
-  "_nota": "Preguntas frecuentes de las calculadoras, tal como la gente las hace (a Google y a las IA). Las leen la página (components/preguntas.tsx) y el servidor (servidor.py: el texto para los robots y la ficha FAQPage). Cada respuesta va con su artículo del Código de Trabajo; los ejemplos están calculados con la calculadora.",
+  "_nota": "Preguntas frecuentes de la portada y de las calculadoras, tal como la gente las hace (a Google y a las IA). Las leen las páginas (pages/inicio.tsx y components/preguntas.tsx) y el servidor (servidor.py: el texto para los robots y la ficha FAQPage). En las de las calculadoras, cada respuesta va con su artículo del Código de Trabajo; los ejemplos están calculados con la calculadora. En las de la portada, {dias} se cambia por los días de la prueba gratis.",
+  "inicio": [
+    {
+      "p": "¿Papiniano reemplaza al abogado?",
+      "r": "No. Es una herramienta de apoyo: busca, lee y resume por usted, pero el criterio es suyo. Por eso cada respuesta trae sus citas, para que las verifique en la fuente oficial antes de usarlas."
+    },
+    {
+      "p": "¿De dónde salen las sentencias y las leyes?",
+      "r": "Las sentencias salen del Boletín Judicial de la Suprema Corte de Justicia y las leyes de sus textos oficiales. Cuando Papiniano cita algo, usted puede abrir la página exacta del PDF sin salir de la app."
+    },
+    {
+      "p": "¿Se puede equivocar?",
+      "r": "Sí, como cualquier herramienta de inteligencia artificial. Por eso responde con lo que encontró en las fuentes y le muestra de dónde lo sacó. Los montos de prestaciones no los calcula la IA: salen de las fórmulas fijas del Código de Trabajo."
+    },
+    {
+      "p": "¿Quién ve los documentos que subo?",
+      "r": "Solo usted. Se usan para buscar cuando usted pregunta, y los puede quitar cuando quiera. Le pedimos no escribir en las consultas datos personales de sus clientes."
+    },
+    {
+      "p": "¿Qué pasa cuando termina la prueba gratis?",
+      "r": "La prueba dura {dias} días, con todo incluido, y no pide tarjeta. Al terminar, elige Aspirante, Abogado o Buffet para seguir; si no, la cuenta queda en pausa y no se le cobra nada."
+    },
+    {
+      "p": "¿Cómo se paga y cómo cancelo?",
+      "r": "Con tarjeta, a través de Polar, cada mes o una vez al año (el año sale a precio de diez meses). Puede cancelar cuando quiera desde su cuenta y conserva el acceso hasta el final del período pagado."
+    },
+    {
+      "p": "¿Hay un límite de consultas?",
+      "r": "Cada plan tiene un máximo de consultas por día y de escritos por mes, pensado para el trabajo normal de un abogado: el Aspirante es para consultar de vez en cuando y el Abogado alcanza para el trabajo de todos los días. Si llega al máximo, Papiniano le avisa y al día o al mes siguiente puede seguir."
+    },
+    {
+      "p": "¿Cómo funciona el plan Buffet?",
+      "r": "La oficina paga US$219 al mes y lo usan hasta 10 abogados, el dueño entre ellos. El dueño agrega a sus abogados con su correo y ve cuánto usa Papiniano cada uno, nunca lo que pregunta. Si su oficina tiene más de 10 abogados, escríbanos."
+    },
+    {
+      "p": "¿Por qué se llama Papiniano?",
+      "r": "Por Emilio Papiniano (siglo III), el jurista más respetado de Roma: cuando los grandes juristas no se ponían de acuerdo, la ley mandaba seguir su opinión."
+    },
+    {
+      "p": "¿Funciona en el celular?",
+      "r": "Sí. Funciona en el navegador de la computadora, la tableta y el celular, sin instalar nada."
+    }
+  ],
   "calculadora-regalia-pascual": [
     {
       "p": "¿Cuánto me toca de regalía pascual?",
