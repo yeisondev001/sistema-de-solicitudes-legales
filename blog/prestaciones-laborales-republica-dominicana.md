@@ -3,14 +3,15 @@ titulo: "Prestaciones laborales en República Dominicana: cómo se calculan, con
 titulo_seo: "Prestaciones laborales en RD: cómo se calculan (con ejemplos)"
 descripcion: "Preaviso, cesantía, vacaciones y regalía pascual paso a paso según el Código de Trabajo dominicano, con dos ejemplos calculados y una calculadora gratis."
 fecha: 2026-11-20
-actualizado: 2026-11-20
+actualizado: 2026-11-30
 publicado: true
 revisado: "Lic. Raymond Rojas"
 ---
 
 Cuando el empleador termina sin causa un contrato por tiempo indefinido (el **desahucio**), el trabajador recibe el
 **preaviso** y el **auxilio de cesantía**, más las **vacaciones** que no disfrutó y la parte proporcional del **salario de
-Navidad** (la regalía pascual). Todo se calcula a partir del **salario diario**: el salario mensual dividido entre 23.83.
+Navidad** (la regalía pascual). Todo se calcula a partir del **salario diario**: el salario promedio dividido entre
+23.83. Aquí se explica con el mismo método de la calculadora del Ministerio de Trabajo.
 
 Aquí va cada concepto con su artículo del Código de Trabajo (Ley 16-92), dos ejemplos completos y lo que cambia según
 cómo terminó el contrato. Si prefiere el resultado directo, use la
@@ -40,82 +41,90 @@ cesantía dependen de cómo terminó.
 
 ## Paso 1: el salario diario
 
-Se divide el salario mensual entre **23.83**, el promedio de días laborables del mes que usa el Ministerio de Trabajo.
-Si cobra por quincena, primero se multiplica por 2; si cobra por semana, por 4.33. Si el salario variaba (comisiones,
-horas extra), se usa el promedio del último año.
+Primero se saca el **salario promedio** (art. 85): se suman el salario y las comisiones de los últimos 12 meses y se
+divide entre 12. Si trabajó menos de un año, se suman los meses completos que trabajó y se divide entre esos meses. Las
+horas extra no se suman.
+
+Ese promedio se divide entre **23.83** si cobra al mes, entre **11.91** si cobra por quincena y entre **5.5** si cobra
+por semana. En jornada intermitente, entre 26, 13 y 6.
 
 > Ejemplo: RD$ 45,000 ÷ 23.83 = **RD$ 1,888.38** por día.
+
+El tiempo trabajado se cuenta en años, meses y días, con el último día de trabajo incluido.
 
 ## Paso 2: el preaviso (art. 76)
 
 | Tiempo trabajado | Días de salario |
 |---|---|
-| De 3 a 6 meses | 7 |
-| Más de 6 meses hasta un año | 14 |
-| Más de un año | 28 |
+| 3 meses o más | 7 |
+| 6 meses o más | 14 |
+| Un año o más | 28 |
 
-Con menos de 3 meses no corresponde preaviso.
+Con menos de 3 meses no corresponde preaviso. Si el empleador avisó con ese tiempo y el trabajador siguió trabajando,
+el preaviso ya se cumplió y no se paga.
 
 ## Paso 3: el auxilio de cesantía (art. 80)
 
 | Tiempo trabajado | Días de salario |
 |---|---|
-| De 3 a 6 meses | 6 |
-| De 6 meses a un año | 13 |
+| 3 meses o más | 6 |
+| 6 meses o más | 13 |
 | De uno a cinco años | 21 por cada año |
 | Cinco años o más | 23 por cada año |
 
-La fracción de año que pasa de 3 meses también cuenta: 6 días si llega a 6 meses y 13 días si pasa de 6.
+Lo que pasa de los años completos también cuenta: 6 días si son 3 meses o más y 13 días si son 6 meses o más. Lo
+trabajado antes del 17 de junio de 1992, cuando entró en vigor el Código actual, se paga a 15 días por año.
 
-## Paso 4: las vacaciones no disfrutadas (arts. 177, 180 y 182)
+## Paso 4: las vacaciones (arts. 177, 180 y 182)
 
-Después de un año de trabajo corresponden 14 días laborables, y 18 a partir de los cinco años (art. 177). Si el contrato
-termina antes de cumplir el año (o en el año en curso), se pagan por la escala del art. 180:
+Después de un año de trabajo corresponden 14 días laborables, y 18 a partir de los cinco años (art. 177). Si el
+trabajador **no tomó las del último año**, se pagan esos 14 o 18 días. Si **ya las tomó**, se pagan las del año en
+curso con la escala del art. 180, igual que a quien trabajó menos de un año:
 
 | Meses trabajados | Días |
 |---|---|
-| Más de 5 | 6 |
-| Más de 6 | 7 |
-| Más de 7 | 8 |
-| Más de 8 | 9 |
-| Más de 9 | 10 |
-| Más de 10 | 11 |
-| Más de 11 | 12 |
+| 5 | 6 |
+| 6 | 7 |
+| 7 | 8 |
+| 8 | 9 |
+| 9 | 10 |
+| 10 | 11 |
+| 11 | 12 |
 
-Solo se pagan si el trabajador no las tomó (art. 182).
+Las vacaciones se pagan con el **último salario del mes**, no con el promedio.
 
 ## Paso 5: el salario de Navidad o regalía pascual (arts. 219 y 220)
 
-Es la duodécima parte de lo que ganó en el año calendario. Si el contrato termina antes de diciembre, se paga la parte
-de los meses trabajados ese año. No puede pasar de cinco salarios mínimos (art. 219).
+Es la duodécima parte del salario del año calendario. Si el contrato termina antes de diciembre, se paga la parte de
+los meses y días trabajados ese año, con el salario promedio. No puede pasar de cinco salarios mínimos (art. 219).
 
 ## Ejemplo 1: desahucio después de 2 años y 4 meses
 
-Salario de RD$ 45,000 al mes; entró el 15 de julio de 2024 y el empleador terminó el contrato el 15 de noviembre de 2026.
-Salario diario: RD$ 1,888.38.
+Salario de RD$ 45,000 al mes; entró el 15 de julio de 2024 y su último día de trabajo fue el 15 de noviembre de 2026
+(2 años, 4 meses y 1 día). Ya tomó las vacaciones del último año. Salario diario: RD$ 1,888.38.
 
 | Concepto | Días | Monto |
 |---|---|---|
-| Preaviso (más de un año) | 28 | RD$ 52,874.64 |
-| Cesantía (2 años × 21 días + 6 días por los 4 meses) | 48 | RD$ 90,642.24 |
+| Preaviso (un año o más) | 28 | RD$ 52,874.53 |
+| Cesantía (2 años × 21 días + 6 días por los 4 meses) | 48 | RD$ 90,642.05 |
 | Vacaciones del año en curso (4 meses: no llega a la escala) | 0 | RD$ 0.00 |
-| Regalía pascual (10.5 de 12 meses de 2026) | — | RD$ 39,375.00 |
-| **Total** | | **RD$ 182,891.88** |
+| Regalía pascual (10 meses y 15 días de 2026) | — | RD$ 39,375.00 |
+| **Total** | | **RD$ 182,891.58** |
 
-Si tampoco tomó las vacaciones del último año completo, se suman 14 días más: RD$ 26,437.32.
+Si no tomó las vacaciones del último año, se pagan 14 días (RD$ 26,437.26) y el total queda en RD$ 209,328.84.
 
 ## Ejemplo 2: desahucio a los 8 meses
 
-Salario de RD$ 30,000 al mes; entró el 20 de febrero de 2026 y el contrato terminó el 1 de noviembre de 2026 (8 meses y
-12 días). Salario diario: RD$ 1,258.92.
+Salario de RD$ 30,000 al mes; entró el 20 de febrero de 2026 y su último día de trabajo fue el 1 de noviembre de 2026
+(8 meses y 10 días). Salario diario: RD$ 1,258.92.
 
 | Concepto | Días | Monto |
 |---|---|---|
-| Preaviso (más de 6 meses) | 14 | RD$ 17,624.88 |
-| Cesantía (de 6 meses a un año) | 13 | RD$ 16,365.96 |
-| Vacaciones (más de 8 meses) | 9 | RD$ 11,330.28 |
-| Regalía pascual (8.4 de 12 meses) | — | RD$ 21,000.00 |
-| **Total** | | **RD$ 66,321.12** |
+| Preaviso (6 meses o más) | 14 | RD$ 17,624.84 |
+| Cesantía (6 meses o más) | 13 | RD$ 16,365.93 |
+| Vacaciones (8 meses) | 9 | RD$ 11,330.26 |
+| Regalía pascual (8 meses y 10 días) | — | RD$ 20,833.33 |
+| **Total** | | **RD$ 66,154.36** |
 
 ## Plazo para pagar (art. 86)
 
@@ -138,8 +147,9 @@ calcula aparte.
 
 ## Calcúlelo en un minuto
 
-La [calculadora de prestaciones laborales](/calculadora-prestaciones-laborales) usa estas mismas fórmulas: ponga el
-salario y las fechas y le da cada concepto con su artículo.
+La [calculadora de prestaciones laborales](/calculadora-prestaciones-laborales) usa el mismo método de la calculadora
+del Ministerio de Trabajo: ponga las fechas y el salario (o los 12 meses, si cambió) y le da cada concepto con su
+artículo.
 
 Si es abogado, **Papiniano** hace este cálculo dentro de la conversación, le busca las sentencias de la Suprema Corte
 sobre el caso y le redacta el escrito. [Pruébelo 5 días gratis](/entrar).

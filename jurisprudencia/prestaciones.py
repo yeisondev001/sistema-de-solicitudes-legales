@@ -5,16 +5,16 @@ dependan de la IA (que divide entre 30, inventa escalas o suma la indemnización
 Si la pregunta trae un salario y un tiempo trabajado y habla de despido, desahucio o prestaciones, se
 calcula aquí y la IA solo lo explica (ver ia.responder, parámetro `calculo`).
 
-Reglas (texto de los artículos en leyes/codigo-de-trabajo.pdf):
-  salario diario   salario mensual / 23.83 (promedio de días laborables del mes, el que usa el
-                   Ministerio de Trabajo)
-  preaviso   76    3 a 6 meses: 7 días; más de 6 meses hasta 1 año: 14; más de 1 año: 28
-  cesantía   80    3 a 6 meses: 6 días; 6 meses a 1 año: 13; 1 a 5 años: 21 por año;
-                   5 años o más: 23 por año; la fracción de año mayor de 3 meses según los ordinales 1 y 2
-  vacaciones 177, 179, 180, 182   menos de 1 año: escala del 180 (más de 5 meses: 6 días … más de 11: 12);
-                   si no las disfrutó, se pagan (182). Con 1 año o más se calcula la proporción del año
-                   en curso con la misma escala.
-  Navidad    219, 220   la duodécima parte de lo ganado en el año calendario (proporcional)
+Reglas: las mismas de la calculadora pública (web/src/lib/prestaciones.ts), que copia el método de la
+calculadora oficial del Ministerio de Trabajo (calculo.mt.gob.do). Texto de los artículos en leyes/codigo-de-trabajo.pdf.
+  salario diario   salario del período ÷ 23.83 (mes), 11.91 (quincena) o 5.5 (semana), sin redondear
+  tiempo     años, meses y días; el último día de trabajo cuenta
+  preaviso   76    meses completos: 3 o más, 7 días; 6 o más, 14; 12 o más, 28
+  cesantía   80    1 a 5 años: 21 por año; 5 años o más: 23 por año; la fracción de 3 meses o más suma 6 días, y la
+                   de 6 meses o más, 13
+  vacaciones 177, 180, 182   si ya tomó las del último año, las del año en curso con la escala del 180 (5 meses: 6
+                   días … 11 meses: 12); si no, las del último año: 14 días (18 con 5 años o más)
+  Navidad    219, 220   el salario por los meses y días trabajados en el año calendario, entre 12
   art. 95    solo si hay demanda y el tribunal declara injustificado el despido: hasta 6 meses de salario
              (desde la demanda hasta la sentencia). No se suma.
   art. 86    preaviso y cesantía se pagan en 10 días; si no, un día de salario por cada día de retraso.
@@ -46,8 +46,13 @@ def _valor(t: str) -> float:
     return float(_NUM[t]) if t in _NUM else float(t.replace(",", "."))
 
 
+# como en la calculadora del Ministerio: el divisor del salario diario y el factor para llevarlo al mes
+_DIVISOR = {"mes": 23.83, "quincena": 11.91, "semana": 5.5}
+_AL_MES = {"mes": 1, "quincena": 2, "semana": 4.3333}
+
+
 def _monto(texto: str):
-    """Salario mensual que dice el texto (50,000 / 50 mil / RD$50000 / 25,000 quincenal)."""
+    """Salario que dice el texto y su período: (50000, "mes"), (25000, "quincena")… o None."""
     for m in _SALARIO.finditer(texto):
         cifra = m.group(1)
         if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+(?:\.\d{1,2})?", cifra):
@@ -58,13 +63,9 @@ def _monto(texto: str):
         if valor < 1000:   # "gana 8 meses…" o un número suelto: no es un salario
             continue
         periodo = (m.group(3) or "mes").lower()
-        if periodo.startswith("quincen"):
-            valor *= 2
-        elif periodo.startswith("seman"):
-            valor *= 4.33
-        return valor
+        return valor, "quincena" if periodo.startswith("quincen") else "semana" if periodo.startswith("seman") else "mes"
     m = _SALARIO_PESOS.search(texto)
-    return float(re.sub(r"[.,]", "", m.group(1))) if m else None
+    return (float(re.sub(r"[.,]", "", m.group(1))), "mes") if m else None
 
 
 def _tiempo_en_meses(texto: str):
@@ -87,12 +88,15 @@ def _tiempo_en_meses(texto: str):
     return meses if hallado and meses > 0 else None
 
 
-def _escala_vacaciones(meses: float) -> int:
-    """Art. 180: más de 5 meses 6 días, más de 6 meses 7 … más de 11 meses 12."""
-    for limite, dias in ((11, 12), (10, 11), (9, 10), (8, 9), (7, 8), (6, 7), (5, 6)):
-        if meses > limite:
-            return dias
-    return 0
+def _escala_vacaciones(meses: int) -> int:
+    """Art. 180, como en la calculadora del Ministerio: 5 meses 6 días, 6 meses 7 … 11 meses 12."""
+    return min(meses, 11) + 1 if meses >= 5 else 0
+
+
+def _dias_del_mes(mes: int, anio: int) -> int:
+    if mes == 2:
+        return 29 if anio % 4 == 0 else 28
+    return 30 if mes in (4, 6, 9, 11) else 31
 
 
 def _dinero(x: float) -> str:
@@ -104,42 +108,56 @@ def calcular(texto: str, hoy: date = None):
     para el abogado). Si falta un dato, None."""
     if not _TEMA.search(texto):
         return None
-    salario, meses = _monto(texto), _tiempo_en_meses(texto)
-    if not salario or not meses:
+    monto, tiempo_meses = _monto(texto), _tiempo_en_meses(texto)
+    if not monto or not tiempo_meses:
         return None
+    valor, periodo = monto
     hoy = hoy or date.today()
-    diario = round(salario / DIAS_MES, 2)   # se redondea primero, como en la liquidación a mano
-    anios, resto = int(meses // 12), meses - 12 * int(meses // 12)
+    salario = valor * _AL_MES[periodo]          # al mes
+    diario = valor / _DIVISOR[periodo]           # sin redondear, como el Ministerio
+    anios = int(tiempo_meses // 12)
+    meses = int(tiempo_meses - 12 * anios)
+    dias = round((tiempo_meses - 12 * anios - meses) * 30)
+    meses_totales = anios * 12 + meses
 
-    if meses < 3:
-        preaviso = cesantia = 0
-        nota_tiempo = "menos de 3 meses: no corresponde preaviso ni cesantía (arts. 76 y 80)"
+    preaviso = 28 if meses_totales >= 12 else 14 if meses_totales >= 6 else 7 if meses_totales >= 3 else 0
+    cesantia = 23 * anios if anios >= 5 else 21 * anios if anios >= 1 else 0
+    cesantia += 13 if meses >= 6 else 6 if meses >= 3 else 0
+    vacaciones = _escala_vacaciones(meses)                       # ya tomó las del último año
+    vacaciones_ultimo = 18 if meses_totales >= 60 else 14 if meses_totales >= 12 else _escala_vacaciones(meses_totales)
+    # Navidad: del 1 de enero hasta hoy, con el día de hoy (como el Ministerio); si entró este año, desde que entró
+    fin = date.fromordinal(hoy.toordinal() + 1)
+    if fin.year > hoy.year:
+        meses_anio, dias_anio = 12, 0
     else:
-        preaviso = 7 if meses <= 6 else 14 if meses <= 12 else 28
-        if meses < 12:
-            cesantia = 6 if meses <= 6 else 13
-        else:
-            por_anio = 23 if anios >= 5 else 21
-            cesantia = anios * por_anio + (0 if resto <= 3 else 6 if resto <= 6 else 13)
-        nota_tiempo = ""
-    vacaciones = _escala_vacaciones(meses if meses < 12 else resto)
-    meses_del_anio = min(meses, hoy.month - 1 + hoy.day / 30)
-    navidad = salario * meses_del_anio / 12
+        meses_anio, dias_anio = fin.month - 1, fin.day - 1
+    if meses_totales * 31 + dias < meses_anio * 31 + dias_anio:
+        meses_anio, dias_anio = meses_totales, dias
+    navidad = salario if meses_anio >= 12 else (meses_anio * salario
+                                                + dias_anio * (23.83 / _dias_del_mes(fin.month, fin.year)) * diario) / 12
+
+    def monto_de(n):
+        return round(n * diario, 2)
 
     filas = [
-        ("Preaviso", "art. 76", f"{preaviso} días", preaviso * diario),
-        ("Auxilio de cesantía", "art. 80", f"{cesantia} días", cesantia * diario),
-        ("Vacaciones no disfrutadas", "arts. 177, 180 y 182", f"{vacaciones} días", vacaciones * diario),
-        ("Salario de Navidad proporcional", "arts. 219 y 220", f"{meses_del_anio:.1f}/12 del salario", navidad),
+        ("Preaviso", "art. 76", f"{preaviso} días", monto_de(preaviso)),
+        ("Auxilio de cesantía", "art. 80", f"{cesantia} días", monto_de(cesantia)),
+        ("Vacaciones del año en curso", "arts. 177, 180 y 182", f"{vacaciones} días", monto_de(vacaciones)),
+        ("Salario de Navidad proporcional", "arts. 219 y 220", f"{meses_anio} meses y {dias_anio} días del año",
+         navidad),
     ]
     total = sum(f[3] for f in filas)
-    tiempo = (f"{anios} año{'s' if anios != 1 else ''} y " if anios else "") + f"{resto:.1f}".rstrip("0").rstrip(".") + " meses"
+    partes = [f"{anios} año{'s' if anios != 1 else ''}" if anios else "",
+              f"{meses} mes{'es' if meses != 1 else ''}" if meses else "",
+              f"{dias} día{'s' if dias != 1 else ''}" if dias else ""]
+    tiempo = ", ".join(x for x in partes if x) or "0 días"
+    en_periodo = {"mes": "mensual", "quincena": "quincenal", "semana": "semanal"}[periodo]
     lineas = [
-        "CÁLCULO DE PRESTACIONES (fórmulas fijas del Código de Trabajo; úsalo tal cual, no lo rehagas):",
-        f"Datos: salario mensual {_dinero(salario)}; tiempo trabajado {tiempo}; terminación por desahucio o "
+        "CÁLCULO DE PRESTACIONES (método de la calculadora del Ministerio de Trabajo; úsalo tal cual, no lo rehagas):",
+        f"Datos: salario {en_periodo} {_dinero(valor)}; tiempo trabajado {tiempo}; terminación por desahucio o "
         f"despido sin causa, contrato por tiempo indefinido.",
         "",
-        f"Salario diario: {_dinero(salario)} / {DIAS_MES} = {_dinero(diario)}.",
+        f"Salario diario: {_dinero(valor)} / {_DIVISOR[periodo]} = {_dinero(diario)}.",
         "",
         "| Concepto | Artículo | Días | Monto |",
         "|---|---|---|---|",
@@ -149,28 +167,19 @@ def calcular(texto: str, hoy: date = None):
         "Notas:",
         "- Preaviso y cesantía se pagan dentro de 10 días; si no, el empleador debe además un día de salario "
         f"({_dinero(diario)}) por cada día de retraso (art. 86).",
-        "- Vacaciones: solo si no las disfrutó. Navidad: se supuso que trabajó en este año "
-        f"{meses_del_anio:.1f} meses; si fueron otros, cambia. El salario de Navidad no puede pasar de cinco "
-        "salarios mínimos (art. 219).",
-        "- Si el salario variaba (comisiones, horas extra), el diario se saca del promedio del último año.",
+        f"- Vacaciones: la tabla supone que ya tomó las del último año. Si no las tomó, en vez de esos {vacaciones} "
+        f"días se pagan {vacaciones_ultimo} ({_dinero(monto_de(vacaciones_ultimo))}), y el total queda en "
+        f"{_dinero(total - monto_de(vacaciones) + monto_de(vacaciones_ultimo))}.",
+        f"- Navidad: se supuso que el contrato termina hoy ({hoy.day}/{hoy.month}/{hoy.year}). El salario de Navidad no "
+        "puede pasar de cinco salarios mínimos (art. 219).",
+        "- Si el salario variaba (comisiones), el diario sale del promedio de los últimos 12 meses (art. 85): la "
+        "calculadora gratis de papinianord.com/calculadora-prestaciones-laborales lo saca mes por mes.",
         "- Art. 95: NO está sumado. Solo si el trabajador demanda y el tribunal declara injustificado el despido, "
         f"además se le pagan los salarios desde la demanda hasta la sentencia, hasta un máximo de 6 meses "
         f"({_dinero(6 * salario)}).",
     ]
-    # art. 180 dice "más de N meses": con N meses justos se toma la escala de abajo; casi siempre hay unos días
-    # más, y entonces toca un día más de vacaciones
-    base_vac = meses if meses < 12 else resto
-    if 5 <= base_vac < 12 and abs(base_vac - round(base_vac)) < 0.01:
-        extra = _escala_vacaciones(base_vac + 0.1)
-        lineas.append(f"- Vacaciones: el art. 180 dice «más de {round(base_vac)} meses». Con {round(base_vac)} meses "
-                      f"justos son {vacaciones} días; si trabajó aunque sea unos días más, son {extra} días "
-                      f"({_dinero(extra * diario)}), y el total sube a {_dinero(total + (extra - vacaciones) * diario)}.")
-    if meses >= 12:
-        lineas.append(f"- Si no disfrutó las vacaciones del último año cumplido, se suman {18 if anios >= 5 else 14} "
-                      f"días más ({_dinero((18 if anios >= 5 else 14) * diario)}) (arts. 177 y 182); la tabla solo "
-                      "tiene la proporción del año en curso.")
-    if nota_tiempo:
-        lineas.append("- " + nota_tiempo)
+    if meses_totales < 3:
+        lineas.append("- Menos de 3 meses: no corresponde preaviso ni cesantía (arts. 76 y 80).")
     return "\n".join(lineas)
 
 

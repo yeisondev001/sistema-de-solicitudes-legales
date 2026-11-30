@@ -4,52 +4,81 @@ import { PreguntasFrecuentes } from '@/components/preguntas'
 import { Antetitulo, CabeceraPublica, PiePublico } from '@/components/publico'
 import { Input } from '@/components/ui/input'
 import { hoyIso } from '@/lib/fechas'
-import { calcular, MOTIVOS, pesos, tiempoBonito, type Motivo, type Periodo } from '@/lib/prestaciones'
+import {
+  calcular,
+  filasDeSalario,
+  MOTIVOS,
+  mesesDeSalario,
+  pesos,
+  tiempoBonito,
+  tiempoEntre,
+  type Jornada,
+  type Motivo,
+  type Periodo,
+} from '@/lib/prestaciones'
 import { NOMBRE_APP } from '@/lib/tema'
 import { useTitulo } from '@/lib/titulo'
 
 /**
  * Calculadora pública de prestaciones laborales (/calculadora-prestaciones-laborales): gratis y sin cuenta, para traer
- * visitas desde Google. Calcula en el navegador con las mismas reglas que Papiniano por dentro (lib/prestaciones.ts).
- * El título y la descripción para Google los pone también el servidor (servidor.PAGINAS_PUBLICAS).
+ * visitas desde Google. Calcula en el navegador con el mismo método de la calculadora del Ministerio de Trabajo
+ * (lib/prestaciones.ts), más el motivo de salida. El título y la descripción para Google los pone también el servidor
+ * (servidor.PAGINAS_PUBLICAS).
  */
 
-const numero = (texto: string) => Number(texto.replace(/[^\d.]/g, ''))
+const numero = (texto: string) => Number(texto.replace(/[^\d.]/g, '')) || 0
+
+const PERIODOS: { valor: Periodo; texto: string; corto: string }[] = [
+  { valor: 'mes', texto: 'al mes', corto: 'mensual' },
+  { valor: 'quincena', texto: 'por quincena', corto: 'quincenal' },
+  { valor: 'semana', texto: 'por semana', corto: 'semanal' },
+  { valor: 'dia', texto: 'por día', corto: 'diario' },
+]
 
 export default function Calculadora() {
   useTitulo(`Calculadora de prestaciones laborales RD · ${NOMBRE_APP}`)
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
 
-  const [salario, setSalario] = useState('')
-  const [periodo, setPeriodo] = useState<Periodo>('mes')
+  const [motivo, setMotivo] = useState<Motivo>('desahucio')
   const [entrada, setEntrada] = useState('')
   const [salida, setSalida] = useState(hoyIso())
-  const [tomoVacaciones, setTomoVacaciones] = useState(false)
-  const [motivo, setMotivo] = useState<Motivo>('desahucio')
-  // art. 85: si el salario cambió en el último año, la base es el promedio; por eso se piden los salarios anteriores
-  const [cambio, setCambio] = useState(false)
-  const [actualDesde, setActualDesde] = useState('')
-  const [anteriores, setAnteriores] = useState<{ salario: string; desde: string }[]>([{ salario: '', desde: '' }])
-  const ponerAnterior = (i: number, campo: 'salario' | 'desde', valor: string) =>
-    setAnteriores((lista) => lista.map((a, j) => (j === i ? { ...a, [campo]: valor } : a)))
+  const [periodo, setPeriodo] = useState<Periodo>('mes')
+  const [jornada, setJornada] = useState<Jornada>('ordinaria')
+  const [salario, setSalario] = useState('')
+  const [comision, setComision] = useState('')
+  // art. 85: si el salario o las comisiones cambiaron, se pone mes por mes, como en la calculadora del Ministerio
+  const [porMes, setPorMes] = useState(false)
+  const [meses, setMeses] = useState<{ salario: string; comision: string }[]>([])
+  // la fila que se está llenando: solo esa muestra «Copiar este mes a los siguientes», como en la del Ministerio
+  const [filaActiva, setFilaActiva] = useState(0)
+  const [preavisado, setPreavisado] = useState(false)
+  // como en la calculadora del Ministerio, de entrada se supone que ya tomó las vacaciones del último año
+  const [tomoVacaciones, setTomoVacaciones] = useState(true)
+  const [navidadPagada, setNavidadPagada] = useState(false)
 
-  const calculo = useMemo(
-    () =>
-      calcular({
-        salario: numero(salario),
-        periodo,
-        entrada,
-        salida,
-        tomoVacaciones,
-        motivo,
-        cambios: cambio
-          ? { actualDesde, anteriores: anteriores.map((a) => ({ salario: numero(a.salario), desde: a.desde })) }
-          : undefined,
-      }),
-    [salario, periodo, entrada, salida, tomoVacaciones, motivo, cambio, actualDesde, anteriores],
-  )
-  const enPeriodo = periodo === 'mes' ? 'al mes' : periodo === 'quincena' ? 'por quincena' : 'por semana'
-  const fechasAlReves = Boolean(entrada && salida && salida <= entrada)
+  const tiempo = tiempoEntre(entrada, salida)
+  const cuantos = tiempo ? filasDeSalario(tiempo) : 12
+  const nombres = salida ? mesesDeSalario(salida, cuantos) : []
+  // la tabla mes por mes empieza con el salario de arriba en todos los meses
+  const abrirPorMes = (si: boolean) => {
+    if (si) setMeses(Array.from({ length: 12 }, () => ({ salario, comision })))
+    setPorMes(si)
+  }
+  const ponerMes = (i: number, campo: 'salario' | 'comision', valor: string) =>
+    setMeses((lista) => lista.map((m, j) => (j === i ? { ...m, [campo]: valor } : m)))
+  const copiarATodos = (i: number) => setMeses((lista) => lista.map((m, j) => (j > i ? { ...lista[i] } : m)))
+
+  const calculo = useMemo(() => {
+    const salarios = porMes
+      ? meses.slice(0, cuantos).map((m) => ({ salario: numero(m.salario), comision: numero(m.comision) }))
+      : Array.from({ length: cuantos }, () => ({ salario: numero(salario), comision: numero(comision) }))
+    return calcular({ entrada, salida, periodo, jornada, salarios, preavisado, tomoVacaciones, navidadPagada, motivo })
+  }, [entrada, salida, periodo, jornada, salario, comision, porMes, meses, cuantos, preavisado, tomoVacaciones, navidadPagada, motivo])
+  const enPeriodo = PERIODOS.find((p) => p.valor === periodo)?.texto ?? 'al mes'
+  const fechasAlReves = Boolean(entrada && salida && salida < entrada)
+  const pagaIndemnizacion = motivo === 'desahucio' || motivo === 'injustificado' || motivo === 'dimision_justificada'
 
   return (
     <div className="min-h-dvh bg-background text-ink">
@@ -82,109 +111,133 @@ export default function Calculadora() {
               </select>
               <p className="mt-2 text-[0.88rem] leading-relaxed text-ink-soft">{MOTIVOS.find((m) => m.valor === motivo)?.ayuda}</p>
             </Campo>
-            <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-              <Campo id="calc-salario" etiqueta="Salario actual">
-                <Input
-                  id="calc-salario"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="Ej.: 45,000"
-                  value={salario}
-                  onChange={(e) => setSalario(e.target.value)}
-                  className={ENTRADA}
-                />
-              </Campo>
-              <label htmlFor="calc-periodo" className="sr-only">Cada cuánto cobra</label>
-              <select id="calc-periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} className={SELECT}>
-                <option value="mes">al mes</option>
-                <option value="quincena">por quincena</option>
-                <option value="semana">por semana</option>
-              </select>
-            </div>
-            <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
-              <input
-                type="checkbox"
-                checked={cambio}
-                onChange={(e) => setCambio(e.target.checked)}
-                className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
-              />
-              <span>
-                Le cambiaron el salario en el último año
-                <span className="block text-[0.88rem] text-ink-soft">Un aumento o una rebaja: se calcula con el promedio (art. 85).</span>
-              </span>
-            </label>
-            {cambio && (
-              <div className="space-y-4 rounded-xl border border-papel-borde bg-background p-4">
-                <Campo id="calc-actual-desde" etiqueta="¿Desde cuándo gana el salario actual?">
-                  <Input
-                    id="calc-actual-desde"
-                    type="date"
-                    value={actualDesde}
-                    min={entrada || undefined}
-                    max={salida || undefined}
-                    onChange={(e) => setActualDesde(e.target.value)}
-                    className={ENTRADA}
-                  />
-                </Campo>
-                {anteriores.map((a, i) => (
-                  <fieldset key={i} className="space-y-3 border-t border-papel-borde pt-4">
-                    <legend className="sr-only">{i === 0 ? 'Salario anterior' : `Salario anterior ${i + 1}`}</legend>
-                    <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-                      <Campo id={`calc-ant-${i}`} etiqueta={i === 0 ? 'Antes ganaba' : 'Y antes de eso ganaba'}>
-                        <Input
-                          id={`calc-ant-${i}`}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          placeholder="Ej.: 38,000"
-                          value={a.salario}
-                          onChange={(e) => ponerAnterior(i, 'salario', e.target.value)}
-                          className={ENTRADA}
-                        />
-                      </Campo>
-                      <span className="pb-3 text-ink-soft">{enPeriodo}</span>
-                    </div>
-                    <Campo id={`calc-ant-desde-${i}`} etiqueta="¿Desde cuándo? (vacío: desde que entró)">
-                      <Input
-                        id={`calc-ant-desde-${i}`}
-                        type="date"
-                        value={a.desde}
-                        min={entrada || undefined}
-                        max={actualDesde || salida || undefined}
-                        onChange={(e) => ponerAnterior(i, 'desde', e.target.value)}
-                        className={ENTRADA}
-                      />
-                    </Campo>
-                    {i > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setAnteriores((lista) => lista.filter((_, j) => j !== i))}
-                        className="min-h-11 text-[0.92rem] font-semibold text-marca-texto underline"
-                      >
-                        Quitar este salario
-                      </button>
-                    )}
-                  </fieldset>
-                ))}
-                {anteriores.length < 6 && (
-                  <button
-                    type="button"
-                    onClick={() => setAnteriores((lista) => [...lista, { salario: '', desde: '' }])}
-                    className="min-h-11 text-[0.95rem] font-semibold text-marca-texto underline"
-                  >
-                    + Agregar otro cambio de salario
-                  </button>
-                )}
-                {!actualDesde && (
-                  <p className="text-[0.88rem] text-aviso-texto">Ponga desde cuándo gana el salario actual para sacar el promedio.</p>
-                )}
-              </div>
-            )}
             <Campo id="calc-entrada" etiqueta="Fecha en que empezó a trabajar">
               <Input id="calc-entrada" type="date" value={entrada} max={salida || undefined} onChange={(e) => setEntrada(e.target.value)} className={ENTRADA} />
             </Campo>
-            <Campo id="calc-salida" etiqueta="Fecha en que terminó el contrato">
+            <Campo id="calc-salida" etiqueta="Último día de trabajo">
               <Input id="calc-salida" type="date" value={salida} onChange={(e) => setSalida(e.target.value)} className={ENTRADA} />
             </Campo>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Campo id="calc-periodo" etiqueta="Cada cuánto cobra">
+                <select id="calc-periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} className={SELECT}>
+                  {PERIODOS.map((p) => (
+                    <option key={p.valor} value={p.valor}>{p.corto}</option>
+                  ))}
+                </select>
+              </Campo>
+              <Campo id="calc-jornada" etiqueta="Jornada">
+                <select id="calc-jornada" value={jornada} onChange={(e) => setJornada(e.target.value as Jornada)} className={SELECT}>
+                  <option value="ordinaria">ordinaria</option>
+                  <option value="intermitente">intermitente</option>
+                </select>
+              </Campo>
+            </div>
+            <p className="-mt-2 text-[0.88rem] leading-relaxed text-ink-soft">
+              {jornada === 'ordinaria'
+                ? 'Ordinaria: hasta 8 horas al día y 44 a la semana (art. 147). Es la de casi todos los trabajadores.'
+                : 'Intermitente: la de los trabajos que no son continuos, con períodos de espera o de inactividad. Se divide entre 26 días en vez de 23.83.'}
+            </p>
+            {!porMes && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Campo id="calc-salario" etiqueta={`Salario ${enPeriodo}`}>
+                  <Input
+                    id="calc-salario"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Ej.: 45,000"
+                    value={salario}
+                    onChange={(e) => setSalario(e.target.value)}
+                    className={ENTRADA}
+                  />
+                </Campo>
+                <Campo id="calc-comision" etiqueta={`Comisiones ${enPeriodo} (si cobra)`}>
+                  <Input
+                    id="calc-comision"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="0"
+                    value={comision}
+                    onChange={(e) => setComision(e.target.value)}
+                    className={ENTRADA}
+                  />
+                </Campo>
+              </div>
+            )}
+            <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
+              <input
+                type="checkbox"
+                checked={porMes}
+                onChange={(e) => abrirPorMes(e.target.checked)}
+                className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
+              />
+              <span>
+                El salario o las comisiones cambiaron en el último año
+                <span className="block text-[0.88rem] text-ink-soft">Póngalos mes por mes: se calcula con el promedio (art. 85).</span>
+              </span>
+            </label>
+            {porMes && (
+              <div className="space-y-2 rounded-xl border border-papel-borde bg-background p-3 sm:p-4">
+                <div className="grid grid-cols-[4.5rem_1fr_1fr] gap-2 text-[0.85rem] font-semibold text-ink-soft">
+                  <span>Mes</span>
+                  <span>Salario</span>
+                  <span>Comisiones</span>
+                </div>
+                {meses.slice(0, cuantos).map((m, i) => (
+                  <div key={i} className="grid grid-cols-[4.5rem_1fr_1fr] items-center gap-2">
+                    <span className="text-[0.9rem] text-ink-soft">{nombres[i] ?? `Mes ${i + 1}`}</span>
+                    <Input
+                      aria-label={`Salario de ${nombres[i] ?? `mes ${i + 1}`}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      value={m.salario}
+                      onChange={(e) => ponerMes(i, 'salario', e.target.value)}
+                      onFocus={() => setFilaActiva(i)}
+                      className={ENTRADA}
+                    />
+                    <Input
+                      aria-label={`Comisiones de ${nombres[i] ?? `mes ${i + 1}`}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      value={m.comision}
+                      onChange={(e) => ponerMes(i, 'comision', e.target.value)}
+                      onFocus={() => setFilaActiva(i)}
+                      className={ENTRADA}
+                    />
+                    {i === filaActiva && i < cuantos - 1 && (m.salario || m.comision) && (
+                      <button
+                        type="button"
+                        onClick={() => copiarATodos(i)}
+                        className="col-start-2 col-end-4 min-h-9 justify-self-start text-[0.85rem] font-semibold text-marca-texto underline"
+                      >
+                        Copiar este mes a los siguientes
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <p className="pt-1 text-[0.85rem] leading-relaxed text-ink-soft">
+                  {tiempo && tiempo.anios === 0
+                    ? `Trabajó menos de un año: cuentan los ${cuantos} ${cuantos === 1 ? 'mes' : 'meses'} completos.`
+                    : 'Los 12 meses del último año, del más viejo al más reciente.'}{' '}
+                  Montos {enPeriodo}.
+                </p>
+              </div>
+            )}
+            {pagaIndemnizacion && (
+              <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
+                <input
+                  type="checkbox"
+                  checked={preavisado}
+                  onChange={(e) => setPreavisado(e.target.checked)}
+                  className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
+                />
+                <span>
+                  La empresa le dio el preaviso
+                  <span className="block text-[0.88rem] text-ink-soft">Le avisó con tiempo y siguió trabajando esos días: el preaviso no se paga.</span>
+                </span>
+              </label>
+            )}
             <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
               <input
                 type="checkbox"
@@ -192,11 +245,24 @@ export default function Calculadora() {
                 onChange={(e) => setTomoVacaciones(e.target.checked)}
                 className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
               />
-              Ya disfrutó sus vacaciones de este año
+              <span>
+                Ya tomó las vacaciones del último año
+                <span className="block text-[0.88rem] text-ink-soft">
+                  Si las tomó, se pagan las del año en curso. Si no, las del último año: 14 días (18 con 5 años o más).
+                </span>
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
+              <input
+                type="checkbox"
+                checked={navidadPagada}
+                onChange={(e) => setNavidadPagada(e.target.checked)}
+                className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
+              />
+              Ya le pagaron la regalía pascual de este año
             </label>
             <p className="text-[0.88rem] leading-relaxed text-ink-soft">
-              Si cobra comisiones, ponga lo que cobra en promedio. No sume las horas extra: el Código no las cuenta para
-              estos cálculos (arts. 85 y 219).
+              No sume las horas extra: el Código no las cuenta para estos cálculos (arts. 85 y 219).
             </p>
           </form>
 
@@ -205,27 +271,27 @@ export default function Calculadora() {
             {!calculo ? (
               <p className="py-10 text-center text-[1.05rem] text-ink-soft">
                 {fechasAlReves
-                  ? 'La fecha en que terminó debe ser después de la fecha en que empezó.'
-                  : 'Ponga el salario y las dos fechas para ver el cálculo.'}
+                  ? 'El último día de trabajo debe ser después de la fecha en que empezó.'
+                  : 'Ponga las dos fechas y el salario para ver el cálculo.'}
               </p>
             ) : (
               <div className="space-y-5">
-                <dl className="grid gap-x-6 gap-y-1 text-[0.98rem] sm:grid-cols-2">
+                <dl className="grid gap-x-6 gap-y-2 text-[0.98rem] sm:grid-cols-2">
                   <div>
                     <dt className="text-ink-soft">Tiempo trabajado</dt>
-                    <dd className="font-bold">{tiempoBonito(calculo.anios, calculo.resto)}</dd>
+                    <dd className="font-bold">{tiempoBonito(calculo.tiempo)}</dd>
                   </div>
-                  {calculo.promediado && (
-                    <div className="sm:col-span-2">
-                      <dt className="text-ink-soft">Salario promedio del último año (art. 85)</dt>
-                      <dd className="font-bold">
-                        {pesos(calculo.mensual)} al mes <span className="font-normal text-ink-soft">· hoy gana {pesos(calculo.actual)}</span>
-                      </dd>
-                    </div>
-                  )}
                   <div>
-                    <dt className="text-ink-soft">Salario diario ({pesos(calculo.mensual)} ÷ 23.83)</dt>
+                    <dt className="text-ink-soft">Salario promedio mensual (art. 85)</dt>
+                    <dd className="font-bold">{pesos(calculo.mensual)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-soft">Salario promedio diario</dt>
                     <dd className="font-bold">{pesos(calculo.diario)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-soft">Suma de los salarios</dt>
+                    <dd className="font-bold">{pesos(calculo.suma)}</dd>
                   </div>
                 </dl>
                 <div className="overflow-x-auto">
@@ -251,6 +317,10 @@ export default function Calculadora() {
                       ))}
                     </tbody>
                     <tfoot>
+                      <tr className="border-b border-papel-borde">
+                        <td className="py-2.5 pr-3 text-ink-soft">Subtotal, sin la regalía</td>
+                        <td className="py-2.5 text-right whitespace-nowrap tabular-nums text-ink-soft">{pesos(calculo.subtotal)}</td>
+                      </tr>
                       <tr>
                         <td className="pt-4 text-[1.1rem] font-bold">Total</td>
                         <td className="pt-4 text-right font-heading text-[1.3rem] font-semibold sm:text-[1.6rem] whitespace-nowrap text-marca-texto tabular-nums">
@@ -269,12 +339,10 @@ export default function Calculadora() {
                       ({pesos(calculo.diario)}) por cada día de retraso (art. 86).
                     </li>
                   )}
-                  {calculo.vacacionesUltimoAnio > 0 && (
-                    <li>
-                      Si tampoco disfrutó las vacaciones del último año completo, se suman {calculo.vacacionesUltimoAnio} días
-                      más ({pesos(calculo.vacacionesUltimoAnio * calculo.diario)}) (arts. 177 y 182).
-                    </li>
-                  )}
+                  <li>
+                    Las vacaciones se pagan con el último salario del mes ({pesos(calculo.diarioUltimo)} por día); lo demás, con el
+                    promedio. El tiempo incluye el último día de trabajo.
+                  </li>
                   <li>
                     La regalía pascual (salario de Navidad) no puede pasar de cinco salarios mínimos (art. 219). ¿Solo la
                     regalía? Use la{' '}
@@ -301,7 +369,8 @@ export default function Calculadora() {
                   </div>
                 )}
                 <p className="border-t border-papel-borde pt-4 text-[0.85rem] text-ink-soft">
-                  Cálculo orientativo con las fórmulas del Código de Trabajo. No sustituye la asesoría de un abogado.
+                  Cálculo orientativo con el mismo método de la calculadora del Ministerio de Trabajo (no es un servicio del
+                  Ministerio). No sustituye la asesoría de un abogado.
                 </p>
               </div>
             )}
@@ -330,38 +399,45 @@ export default function Calculadora() {
             injustificado), el trabajador tiene derecho al preaviso y al auxilio de cesantía, además de las vacaciones que
             no disfrutó y la parte que le toca de la regalía pascual. Todo se calcula a partir del salario diario.
           </p>
+          <p>
+            Esta calculadora usa el mismo método de la calculadora del Ministerio de Trabajo: los mismos datos, los mismos
+            factores y el mismo redondeo. El tiempo trabajado se cuenta en años, meses y días, con el último día de trabajo
+            incluido.
+          </p>
           <h3>Qué salario se usa (art. 85)</h3>
           <p>
-            No es el primer salario ni siempre el último: el preaviso y la cesantía se calculan con el promedio de los
-            salarios que el trabajador ganó en el último año del contrato, o en el tiempo que duró si fue menos de un año
-            (art. 85). Si le aumentaron el sueldo hace seis meses, cuentan seis meses con cada salario. Los años anteriores
-            no cambian la base, y las horas extra no se suman.
+            El promedio de lo que el trabajador ganó en el último año del contrato, salario y comisiones, mes por mes: se
+            suman los 12 meses y se divide entre 12. Si trabajó menos de un año, se suman los meses completos que trabajó y
+            se divide entre esos meses. Las horas extra no se suman.
           </p>
           <h3>Salario diario</h3>
           <p>
-            Es ese salario mensual promedio dividido entre 23.83, el promedio de días laborables del mes que usa el
-            Ministerio de Trabajo. Si el salario es por quincena, se multiplica por 2 para llevarlo al mes; si es por
-            semana, por 4.33.
+            Es el salario promedio dividido entre 23.83 si cobra al mes, entre 11.91 si cobra por quincena y entre 5.5 si
+            cobra por semana. En jornada intermitente, entre 26, 13 y 6. Para llevarlo al mes, la quincena se multiplica por
+            2 y la semana por 4.3333.
           </p>
           <h3>Preaviso (art. 76)</h3>
           <p>
-            De 3 a 6 meses de trabajo, 7 días de salario; de más de 6 meses hasta un año, 14 días; de más de un año, 28 días.
+            Con 3 meses de trabajo o más, 7 días de salario; con 6 meses o más, 14 días; con un año o más, 28 días. Si la
+            empresa le dio el preaviso y el trabajador siguió trabajando esos días, no se paga.
           </p>
           <h3>Auxilio de cesantía (art. 80)</h3>
           <p>
-            De 3 a 6 meses, 6 días; de 6 meses a un año, 13 días; de uno a cinco años, 21 días por cada año; de cinco años
-            en adelante, 23 días por cada año. La fracción de año de más de 3 meses suma 6 días si es de hasta 6 meses y 13
-            días si pasa de 6.
+            De uno a cinco años, 21 días por cada año; con cinco años o más, 23 días por cada año. Lo que pasa de los años
+            completos suma 6 días si son 3 meses o más, y 13 días si son 6 meses o más. Lo trabajado antes del 17 de junio
+            de 1992, cuando entró en vigor el Código actual, se paga a 15 días por año, como decía el Código anterior.
           </p>
-          <h3>Vacaciones no disfrutadas (arts. 177, 180 y 182)</h3>
+          <h3>Vacaciones (arts. 177, 180 y 182)</h3>
           <p>
-            Si el trabajador no las tomó, se pagan. Para el año en curso se usa la escala del art. 180: con más de 5 meses,
-            6 días; con más de 6, 7 días; y así hasta 12 días con más de 11 meses.
+            Si el trabajador no tomó las vacaciones del último año, se pagan: 14 días, o 18 con cinco años o más de trabajo.
+            Si ya las tomó, se pagan las del año en curso con la escala del art. 180: con 5 meses, 6 días; con 6, 7 días; y
+            así hasta 12 días con 11 meses. Se pagan con el último salario del mes.
           </p>
           <h3>Regalía pascual o salario de Navidad (arts. 219 y 220)</h3>
           <p>
-            La regalía pascual, que el Código llama salario de Navidad, es la duodécima parte de lo ganado en el año calendario. Si el contrato termina antes de diciembre, se paga la
-            parte proporcional a los meses trabajados en el año.
+            La regalía pascual, que el Código llama salario de Navidad, es la duodécima parte del salario del año. Si el
+            contrato termina antes de diciembre, se paga la parte de los meses y días trabajados en el año, con el salario
+            promedio.
           </p>
           <h3>Según el motivo de salida</h3>
           <ul>

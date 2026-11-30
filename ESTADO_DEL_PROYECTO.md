@@ -335,6 +335,20 @@ Todo con la cuenta **soportepapiniano@gmail.com** (entra con Google), en planes 
 - **Revisión mensual en las IA:** las preguntas y los resultados están en `Documents\papiniano-respaldo\revision-ia\`.
   El 30 nov, ChatGPT no nombró a Papiniano en ninguna de 3 preguntas.
 - **Competencia que nombran las IA:** GPTLEGAL, Clerk, IusRD, JurisAI y Dr. Víctor Legal.
+- **Calculadora de prestaciones = método del Ministerio de Trabajo (30 nov):** `web/src/lib/prestaciones.ts` y
+  `jurisprudencia/prestaciones.py` copian el método de calculo.mt.gob.do. Se verificaron 10 casos contra esa página y
+  todos dieron igual al centavo. Lo que trae:
+  - 12 meses de salario con comisiones, y períodos mensual, quincenal, semanal o diario;
+  - jornada ordinaria (÷ 23.83) o intermitente (÷ 26);
+  - el día de salida cuenta como trabajado;
+  - «¿le dieron el preaviso?», y cesantía a 15 días por año antes del 17 jun 1992;
+  - vacaciones: si no tomó las del último año, 14 o 18 días; si ya las tomó, las del año en curso, con el último
+    salario;
+  - regalía con el promedio por meses y días.
+  Además, nuestros motivos de salida. La calculadora de regalía no cambió.
+- **Arreglo:** `useEffect(() => window.scrollTo(0, 0))` devolvía la promesa que ahora da `scrollTo` en los navegadores
+  nuevos, y React dejaba la pantalla en blanco al salir de la calculadora, la de regalía o las páginas legales. Ahora
+  van con llaves.
 - **Lo que más falta:** enlaces y menciones desde otros sitios, es decir:
   - el Lic. Raymond Rojas y yeison compartiendo cada artículo en LinkedIn y Facebook;
   - fichas en directorios de software legal;

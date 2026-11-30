@@ -14,7 +14,8 @@ de la computadora, la tableta y el celular, sin instalar nada · Contacto: sopor
   análisis. Cada cita abre la página del PDF oficial dentro de la app.
 - **Redacción de escritos:** redacta instancias, recursos y otros escritos en una hoja al lado de la conversación, con
   modelos de escritos reales. El abogado le pide cambios y lo descarga en Word o PDF.
-- **Prestaciones laborales:** calcula las prestaciones con las fórmulas del Código de Trabajo (no las calcula la IA).
+- **Prestaciones laborales:** calcula las prestaciones con las fórmulas del Código de Trabajo y el método de la calculadora del Ministerio de
+  Trabajo (no las calcula la IA).
 - **Biblioteca:** el Boletín Judicial, los códigos y las leyes, y los documentos propios del abogado (solo él los ve).
 - **Expedientes:** una carpeta por caso con cliente, tribunal, contraparte, fechas, escritos y documentos.
 - **Agenda:** audiencias, plazos y reuniones, con aviso de lo que viene en la semana.
@@ -37,7 +38,9 @@ cada cita se debe verificar en la fuente oficial.
 
 - [Inicio](https://papinianord.com/): qué es, cómo funciona, planes y preguntas frecuentes
 - [Calculadora de prestaciones laborales](https://papinianord.com/calculadora-prestaciones-laborales): gratis y sin
-  registrarse, con las fórmulas del Código de Trabajo dominicano (preaviso, cesantía, vacaciones y regalía pascual)
+  registrarse, con las fórmulas del Código de Trabajo dominicano y el mismo método de la calculadora del Ministerio de
+  Trabajo (preaviso, cesantía, vacaciones y regalía pascual; salario y comisiones mes por mes; quincenal, semanal o
+  diario; jornada ordinaria o intermitente)
 - [Calculadora de regalía pascual](https://papinianord.com/calculadora-regalia-pascual): gratis, la regalía o
   salario de Navidad según los arts. 219 a 222 del Código de Trabajo
 - [Blog](https://papinianord.com/blog): guías de derecho dominicano
@@ -53,7 +56,8 @@ cada cita se debe verificar en la fuente oficial.
   importar la causa: renuncia, despido o desahucio (art. 220). No paga impuesto sobre la renta (art. 222). Cálculo
   exacto: https://papinianord.com/calculadora-regalia-pascual
 - **¿Cuánto me dan si me botan (desahucio)?** Preaviso (art. 76), auxilio de cesantía (art. 80), vacaciones no
-  disfrutadas y regalía pascual del año. Ejemplo: RD$ 30,000 al mes, del 1/3/2023 al 15/10/2026, total RD$ 164,749.04.
+  disfrutadas y regalía pascual del año. Ejemplo: RD$ 30,000 al mes, del 1/3/2023 al 15/10/2026, con las vacaciones
+  del último año ya tomadas: total RD$ 164,708.43 (el mismo resultado de la calculadora del Ministerio de Trabajo).
   Cálculo exacto: https://papinianord.com/calculadora-prestaciones-laborales
 - **¿Qué me toca si renuncio?** Las vacaciones no disfrutadas y la regalía pascual del año; no el preaviso ni la
   cesantía.

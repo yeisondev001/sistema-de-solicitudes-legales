@@ -75,7 +75,7 @@
   "calculadora-prestaciones-laborales": [
     {
       "p": "¿Cuánto me dan si me botan?",
-      "r": "Si el empleador termina el contrato sin alegar causa (desahucio), le corresponden el preaviso (art. 76), el auxilio de cesantía (art. 80), las vacaciones no disfrutadas y la regalía pascual del año (art. 220). Por ejemplo, con RD$ 30,000 al mes, del 1 de marzo de 2023 al 15 de octubre de 2026: preaviso RD$ 35,249.76 (28 días), cesantía RD$ 95,677.92 (76 días), vacaciones RD$ 10,071.36 y regalía RD$ 23,750: en total RD$ 164,749.04."
+      "r": "Si el empleador termina el contrato sin alegar causa (desahucio), le corresponden el preaviso (art. 76), el auxilio de cesantía (art. 80), las vacaciones no disfrutadas y la regalía pascual del año (art. 220). Por ejemplo, con RD$ 30,000 al mes, del 1 de marzo de 2023 al 15 de octubre de 2026, y con las vacaciones del último año ya tomadas: preaviso RD$ 35,249.69 (28 días), cesantía RD$ 95,677.72 (76 días), vacaciones del año en curso RD$ 10,071.34 (8 días) y regalía RD$ 23,709.68: en total RD$ 164,708.43. Es el mismo resultado de la calculadora del Ministerio de Trabajo."
     },
     {
       "p": "¿Qué me toca si renuncio?",
@@ -87,15 +87,15 @@
     },
     {
       "p": "¿Cuántos días de preaviso me corresponden?",
-      "r": "7 días si trabajó de 3 a 6 meses; 14 días si trabajó más de 6 meses y hasta un año; 28 días si trabajó más de un año (art. 76)."
+      "r": "7 días si trabajó 3 meses o más; 14 días si trabajó 6 meses o más; 28 días si trabajó un año o más (art. 76). Si la empresa le avisó con ese tiempo y usted siguió trabajando, no se paga."
     },
     {
       "p": "¿Cuántos días de cesantía me corresponden?",
-      "r": "6 días si trabajó de 3 a 6 meses; 13 días de 6 meses a un año; 21 días por cada año de 1 a 5 años; 23 días por cada año si trabajó 5 años o más (art. 80)."
+      "r": "21 días por cada año de 1 a 5 años; 23 días por cada año si trabajó 5 años o más. Lo que pasa de los años completos suma 6 días si son 3 meses o más, y 13 días si son 6 meses o más; con menos de un año, lo mismo: 6 o 13 días (art. 80)."
     },
     {
       "p": "¿Cómo se saca el salario diario?",
-      "r": "Se toma el promedio de los salarios del último año, sin horas extra (art. 85), y se divide entre 23.83."
+      "r": "Se suman el salario y las comisiones de los últimos 12 meses, sin horas extra, y se divide entre 12 (art. 85). Ese promedio se divide entre 23.83 si cobra al mes, entre 11.91 si cobra por quincena y entre 5.5 si cobra por semana."
     },
     {
       "p": "¿En cuánto tiempo me tienen que pagar las prestaciones?",
