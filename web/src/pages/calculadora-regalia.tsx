@@ -20,7 +20,9 @@ const ANIO = new Date().getFullYear()
 
 export default function CalculadoraRegalia() {
   useTitulo(`Calculadora de regalía pascual RD · ${NOMBRE_APP}`)
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
 
   const [modo, setModo] = useState<'salario' | 'total'>('salario')
   const [salario, setSalario] = useState('')

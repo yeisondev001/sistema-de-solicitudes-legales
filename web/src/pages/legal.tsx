@@ -187,7 +187,9 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
 export default function Legal({ pagina }: { pagina: Pagina }) {
   const { titulo, cuerpo } = PAGINAS[pagina]
   useTitulo(`${titulo} · ${NOMBRE_APP}`)
-  useEffect(() => window.scrollTo(0, 0), [titulo])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [titulo])
 
   return (
     <div className="min-h-dvh bg-background text-ink">
