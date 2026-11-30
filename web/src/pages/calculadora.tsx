@@ -54,8 +54,8 @@ export default function Calculadora() {
   // la fila que se está llenando: solo esa muestra «Copiar este mes a los siguientes», como en la del Ministerio
   const [filaActiva, setFilaActiva] = useState(0)
   const [preavisado, setPreavisado] = useState(false)
-  // como en la calculadora del Ministerio, de entrada se supone que ya tomó las vacaciones del último año
-  const [tomoVacaciones, setTomoVacaciones] = useState(true)
+  // se pregunta con Sí o No; mientras no conteste, se supone que sí, como en la calculadora del Ministerio, y se avisa
+  const [tomoVacaciones, setTomoVacaciones] = useState<boolean | null>(null)
   const [navidadPagada, setNavidadPagada] = useState(false)
 
   const tiempo = tiempoEntre(entrada, salida)
@@ -74,7 +74,7 @@ export default function Calculadora() {
     const salarios = porMes
       ? meses.slice(0, cuantos).map((m) => ({ salario: numero(m.salario), comision: numero(m.comision) }))
       : Array.from({ length: cuantos }, () => ({ salario: numero(salario), comision: numero(comision) }))
-    return calcular({ entrada, salida, periodo, jornada, salarios, preavisado, tomoVacaciones, navidadPagada, motivo })
+    return calcular({ entrada, salida, periodo, jornada, salarios, preavisado, tomoVacaciones: tomoVacaciones ?? true, navidadPagada, motivo })
   }, [entrada, salida, periodo, jornada, salario, comision, porMes, meses, cuantos, preavisado, tomoVacaciones, navidadPagada, motivo])
   const enPeriodo = PERIODOS.find((p) => p.valor === periodo)?.texto ?? 'al mes'
   const fechasAlReves = Boolean(entrada && salida && salida < entrada)
@@ -118,28 +118,8 @@ export default function Calculadora() {
               <Input id="calc-salida" type="date" value={salida} onChange={(e) => setSalida(e.target.value)} className={ENTRADA} />
             </Campo>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Campo id="calc-periodo" etiqueta="Cada cuánto cobra">
-                <select id="calc-periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} className={SELECT}>
-                  {PERIODOS.map((p) => (
-                    <option key={p.valor} value={p.valor}>{p.corto}</option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo id="calc-jornada" etiqueta="Jornada">
-                <select id="calc-jornada" value={jornada} onChange={(e) => setJornada(e.target.value as Jornada)} className={SELECT}>
-                  <option value="ordinaria">ordinaria</option>
-                  <option value="intermitente">intermitente</option>
-                </select>
-              </Campo>
-            </div>
-            <p className="-mt-2 text-[0.88rem] leading-relaxed text-ink-soft">
-              {jornada === 'ordinaria'
-                ? 'Ordinaria: hasta 8 horas al día y 44 a la semana (art. 147). Es la de casi todos los trabajadores.'
-                : 'Intermitente: la de los trabajos que no son continuos, con períodos de espera o de inactividad. Se divide entre 26 días en vez de 23.83.'}
-            </p>
-            {!porMes && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Campo id="calc-salario" etiqueta={`Salario ${enPeriodo}`}>
+              {!porMes && (
+                <Campo id="calc-salario" etiqueta="Salario">
                   <Input
                     id="calc-salario"
                     inputMode="decimal"
@@ -150,6 +130,17 @@ export default function Calculadora() {
                     className={ENTRADA}
                   />
                 </Campo>
+              )}
+              <Campo id="calc-periodo" etiqueta="Cada cuánto cobra">
+                <select id="calc-periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} className={SELECT}>
+                  {PERIODOS.map((p) => (
+                    <option key={p.valor} value={p.valor}>{p.texto}</option>
+                  ))}
+                </select>
+              </Campo>
+            </div>
+            {!porMes && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Campo id="calc-comision" etiqueta={`Comisiones ${enPeriodo} (si cobra)`}>
                   <Input
                     id="calc-comision"
@@ -238,20 +229,31 @@ export default function Calculadora() {
                 </span>
               </label>
             )}
-            <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
-              <input
-                type="checkbox"
-                checked={tomoVacaciones}
-                onChange={(e) => setTomoVacaciones(e.target.checked)}
-                className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
-              />
-              <span>
-                Ya tomó las vacaciones del último año
-                <span className="block text-[0.88rem] text-ink-soft">
-                  Si las tomó, se pagan las del año en curso. Si no, las del último año: 14 días (18 con 5 años o más).
-                </span>
-              </span>
-            </label>
+            <fieldset className="space-y-2">
+              <legend className="text-[1rem] font-semibold">¿Tomó las vacaciones del último año?</legend>
+              <div className="flex gap-3">
+                {([['Sí', true], ['No', false]] as const).map(([texto, valor]) => (
+                  <label
+                    key={texto}
+                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-5 text-[1rem] ${
+                      tomoVacaciones === valor ? 'border-marca bg-papel font-semibold' : 'border-pista/80 bg-card'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="calc-vacaciones"
+                      checked={tomoVacaciones === valor}
+                      onChange={() => setTomoVacaciones(valor)}
+                      className="size-5 accent-[var(--color-marca)]"
+                    />
+                    {texto}
+                  </label>
+                ))}
+              </div>
+              <p className="text-[0.88rem] leading-relaxed text-ink-soft">
+                Si las tomó, se pagan las del año en curso. Si no, las del último año: 14 días (18 con 5 años o más).
+              </p>
+            </fieldset>
             <label className="flex cursor-pointer items-start gap-3 text-[1rem]">
               <input
                 type="checkbox"
@@ -264,6 +266,25 @@ export default function Calculadora() {
             <p className="text-[0.88rem] leading-relaxed text-ink-soft">
               No sume las horas extra: el Código no las cuenta para estos cálculos (arts. 85 y 219).
             </p>
+            {/* lo que casi nadie necesita: la jornada intermitente */}
+            <details className="rounded-xl border border-papel-borde bg-background px-4 py-2">
+              <summary className="min-h-10 cursor-pointer content-center font-semibold text-marca-texto">Más opciones</summary>
+              <label className="mt-2 mb-2 flex cursor-pointer items-start gap-3 text-[1rem]">
+                <input
+                  type="checkbox"
+                  checked={jornada === 'intermitente'}
+                  onChange={(e) => setJornada(e.target.checked ? 'intermitente' : 'ordinaria')}
+                  className="mt-1 size-5 shrink-0 accent-[var(--color-marca)]"
+                />
+                <span>
+                  Trabaja en jornada intermitente
+                  <span className="block text-[0.88rem] leading-relaxed text-ink-soft">
+                    Trabajos que no son continuos, con tiempos de espera: el salario diario se saca entre 26 días en vez de
+                    23.83. La jornada ordinaria, la de casi todos, es de hasta 8 horas al día y 44 a la semana (art. 147).
+                  </span>
+                </span>
+              </label>
+            </details>
           </form>
 
           {/* el resultado */}
@@ -331,6 +352,11 @@ export default function Calculadora() {
                   </table>
                 </div>
                 <ul className="list-disc space-y-1.5 pl-5 text-[0.9rem] leading-relaxed text-ink-soft">
+                  {tomoVacaciones === null && (
+                    <li className="font-semibold text-aviso-texto">
+                      Se supuso que ya tomó las vacaciones del último año. Si no las tomó, marque «No» arriba: cambian.
+                    </li>
+                  )}
                   {calculo.notasMotivo.map((n) => <li key={n}>{n}</li>)}
                   {calculo.pagaIndemnizacion && calculo.sinPreaviso && <li>Con menos de 3 meses de trabajo no corresponden preaviso ni cesantía (arts. 76 y 80).</li>}
                   {calculo.pagaIndemnizacion && (

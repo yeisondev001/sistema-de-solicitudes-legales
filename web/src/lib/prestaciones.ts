@@ -47,43 +47,43 @@ export type Motivo =
 export const MOTIVOS: { valor: Motivo; texto: string; ayuda: string }[] = [
   {
     valor: 'desahucio',
-    texto: 'La empresa terminó el contrato sin acusar al trabajador de nada',
+    texto: 'Desahucio: lo terminó la empresa',
     ayuda: 'Se llama desahucio: la empresa decide terminar el contrato sin alegar ninguna falta. Es el caso más común.',
   },
   {
     valor: 'injustificado',
-    texto: 'La empresa lo despidió por una falta que no se pudo probar',
-    ayuda: 'Despido injustificado: la empresa dijo que hubo una falta (por ejemplo, ausencias o robo), pero no logró demostrarla.',
+    texto: 'Despido sin falta probada',
+    ayuda: 'Despido injustificado: la empresa lo despidió alegando una falta (por ejemplo, ausencias o robo), pero no logró demostrarla.',
   },
   {
     valor: 'justificado',
-    texto: 'La empresa lo despidió por una falta que sí se probó',
-    ayuda: 'Despido justificado: la falta está en la lista del art. 88 y la empresa la demostró. Es lo que decide, al final, un tribunal.',
+    texto: 'Despido con falta probada',
+    ayuda: 'Despido justificado: la empresa lo despidió por una falta de la lista del art. 88 y la demostró. Es lo que decide, al final, un tribunal.',
   },
   {
     valor: 'dimision_justificada',
-    texto: 'El trabajador renunció por una falta de la empresa (por ejemplo, no pagarle)',
-    ayuda: 'Dimisión justificada: el trabajador se va por una causa del art. 97, como falta de pago del salario, y la prueba.',
+    texto: 'Dimisión justificada',
+    ayuda: 'Dimisión justificada: el trabajador renunció por una falta de la empresa del art. 97, como no pagarle el salario, y la prueba.',
   },
   {
     valor: 'dimision_injustificada',
-    texto: 'El trabajador renunció culpando a la empresa, pero no pudo probarlo',
-    ayuda: 'Dimisión injustificada: el trabajador alegó una causa del art. 97, pero un tribunal decide que no la demostró.',
+    texto: 'Dimisión no justificada',
+    ayuda: 'Dimisión injustificada: el trabajador renunció culpando a la empresa de una falta del art. 97, pero no la pudo probar.',
   },
   {
     valor: 'renuncia',
-    texto: 'El trabajador renunció por su cuenta, sin culpar a la empresa',
-    ayuda: 'Renuncia sin causa: el trabajador decide irse sin alegar ninguna falta de la empresa.',
+    texto: 'Renuncia',
+    ayuda: 'Renuncia sin causa: el trabajador decidió irse por su cuenta, sin culpar a la empresa.',
   },
   {
     valor: 'abandono',
-    texto: 'El trabajador dejó de ir al trabajo (abandono)',
+    texto: 'Abandono del trabajo',
     ayuda: 'Faltar dos días seguidos, o dos días en un mismo mes, sin permiso y sin avisar la causa es motivo de despido (art. 88, ordinal 11). El contrato no termina solo: la empresa tiene que despedirlo y comunicarlo.',
   },
   {
     valor: 'mutuo_acuerdo',
-    texto: 'La empresa y el trabajador acordaron terminar el contrato',
-    ayuda: 'Mutuo acuerdo: el contrato termina sin responsabilidad para ninguna de las dos partes (art. 68, ordinal 1).',
+    texto: 'Mutuo acuerdo',
+    ayuda: 'Mutuo acuerdo: la empresa y el trabajador acordaron terminar el contrato, sin responsabilidad para ninguno (art. 68, ordinal 1).',
   },
 ]
 
