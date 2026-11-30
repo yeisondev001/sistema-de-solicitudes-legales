@@ -316,6 +316,30 @@ Todo con la cuenta **soportepapiniano@gmail.com** (entra con Google), en planes 
   - acto de alguacil, referimiento y astreinte;
   - sentencias de la SCJ buscadas por número.
 
+## Google, Bing y las IA (30 nov)
+
+- **Portada para los robots:** los robots de ChatGPT, Claude y Perplexity no ejecutan JavaScript. De la portada solo
+  leían unas 200 palabras. Ahora el servidor pone el texto completo (`_resumen_portada` en servidor.py), con unas 1,400
+  palabras. Trae qué es Papiniano, qué hace, las fuentes por materia, los planes, la privacidad, las calculadoras, la
+  lista de guías del blog y las preguntas frecuentes, además de una ficha FAQPage.
+- **Preguntas de la portada:** se escriben solo en `web/src/lib/preguntas.json` (`inicio`). `{dias}` se cambia por los
+  días de la prueba.
+- **HEAD:** las páginas públicas y el sitemap responden a `HEAD`. Antes daban 405, por ejemplo a los vigilantes de
+  disponibilidad.
+- **Nuevo artículo:** «Litis sobre derechos registrados (Ley 108-05)», verificado con la ley y con el Reglamento de los
+  Tribunales (Res. 787-2022).
+- **Cómo estábamos el 30 nov:**
+  - Google: 3 páginas indexadas, 4 clics y 736 apariciones en 28 días, casi todo por la calculadora de prestaciones.
+  - Bing: 0 páginas; la portada estaba «descubierta, no leída» y se pidió indexarla. Brave: 0 páginas.
+  - Robots de IA en 7 días (Cloudflare → AI Crawl Control): Google 32, OpenAI 14 y Bing 6. Ninguno está bloqueado.
+- **Revisión mensual en las IA:** las preguntas y los resultados están en `Documents\papiniano-respaldo\revision-ia\`.
+  El 30 nov, ChatGPT no nombró a Papiniano en ninguna de 3 preguntas.
+- **Competencia que nombran las IA:** GPTLEGAL, Clerk, IusRD, JurisAI y Dr. Víctor Legal.
+- **Lo que más falta:** enlaces y menciones desde otros sitios, es decir:
+  - el Lic. Raymond Rojas y yeison compartiendo cada artículo en LinkedIn y Facebook;
+  - fichas en directorios de software legal;
+  - respuestas en grupos de abogados.
+
 ## Por dónde vamos (8 nov 2026)
 
 - **En GitHub:** `master` tiene el chat, las plantillas por cuenta y el cuaderno de Kaggle. **En Render puede seguir la versión anterior** hasta que se haga *Deploy latest commit*.
