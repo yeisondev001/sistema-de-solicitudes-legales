@@ -25,6 +25,8 @@ export interface Perfil {
   por_pagar: boolean
   /** aceptó recibir novedades y promociones por correo (la casilla al entrar o Mi cuenta) */
   promociones: boolean
+  /** aceptó las cookies de publicidad (Meta); null si todavía no respondió */
+  consentimiento_ads: boolean | null
 }
 
 /** La oficina vista desde adentro: el dueño ve además el uso de cada abogado y los correos que agregó */

@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AvisoCookies } from '@/components/aviso-cookies'
 import { api, SESION_TERMINADA } from '@/lib/api'
+import { decision } from '@/lib/medicion'
+import { detenerPixel } from '@/lib/pixel'
 import { ContextoSesion, type Sesion } from '@/lib/sesion'
 import { aplicarColores, aplicarLetra } from '@/lib/tema'
 import type { Perfil } from '@/lib/tipos'
@@ -72,6 +74,19 @@ export default function App() {
     }
     if (perfil.promociones) return
     api.post<Perfil>('/api/promociones', { acepta: true }).then(setPerfil).catch(() => {})
+  }, [perfil])
+
+  // cookies de publicidad (Meta, Ley 172-13): lo que respondió en el aviso de cookies se guarda en su cuenta, con la
+  // fecha, la primera vez que entra. Desde ahí manda la cuenta (la casilla del menú); si dijo que no, el Pixel se detiene
+  useEffect(() => {
+    if (!perfil) return
+    if (perfil.consentimiento_ads === null) {
+      const d = decision()
+      if (d === null) return
+      api.post<Perfil>('/api/consentimiento-ads', { acepta: d === 'si' }).then(setPerfil).catch(() => {})
+    } else if (!perfil.consentimiento_ads) {
+      detenerPixel()
+    }
   }, [perfil])
 
   // el tema de la persona por dentro; por fuera, la marca

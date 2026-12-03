@@ -203,6 +203,9 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS promociones_fecha BIGINT",
         # por qué canal llegó al crear la cuenta (instagram, google, whatsapp…): para saber qué trae abogados
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS origen TEXT",
+        # cookies de publicidad (Meta): solo si la persona las aceptó, y cuándo. Sin respuesta queda vacío = no
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS consentimiento_ads BOOLEAN",
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS consentimiento_ads_fecha BIGINT",
     ],
     "sqlite": [
         "ALTER TABLE usuarios ADD COLUMN email TEXT",
@@ -306,6 +309,8 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN promociones INTEGER",
         "ALTER TABLE usuarios ADD COLUMN promociones_fecha INTEGER",
         "ALTER TABLE usuarios ADD COLUMN origen TEXT",
+        "ALTER TABLE usuarios ADD COLUMN consentimiento_ads INTEGER",
+        "ALTER TABLE usuarios ADD COLUMN consentimiento_ads_fecha INTEGER",
     ],
 }
 _tablas_listas = False
@@ -371,6 +376,7 @@ def _limpio(u: dict) -> dict:
             "es_admin": bool(u["es_admin"]), "email": u.get("email") or "", "plan": _plan(u),
             "plantillas": bool(u.get("plantillas")), "tema": u.get("tema") or "", "letra": u.get("letra") or "",
             "prueba_hasta": u.get("prueba_hasta"), "oficina": oficina, "promociones": bool(u.get("promociones")),
+            "consentimiento_ads": None if u.get("consentimiento_ads") is None else bool(u["consentimiento_ads"]),
             "por_pagar": bool(_bloqueo(u)) and por_pagar(u)}
 
 
@@ -475,6 +481,23 @@ def poner_promociones(usuario_id: int, acepta: bool):
               (bool(acepta), int(time.time()), usuario_id))
 
 
+def poner_consentimiento_ads(usuario_id: int, acepta: bool):
+    """Acepta o quita las cookies de publicidad (Meta). Ley 172-13: solo con su permiso; se guarda la fecha de la
+    última vez que lo cambió, como prueba. Sin respuesta, el valor queda vacío y cuenta como que no."""
+    _ejecutar("UPDATE usuarios SET consentimiento_ads = %s, consentimiento_ads_fecha = %s WHERE id = %s",
+              (bool(acepta), int(time.time()), usuario_id))
+
+
+def acepta_ads(usuario_id) -> bool:
+    """True solo si esta cuenta aceptó las cookies de publicidad. Sin cuenta, sin respuesta o con «no»: False."""
+    try:
+        usuario_id = int(usuario_id)
+    except (TypeError, ValueError):
+        return False
+    filas = _ejecutar("SELECT consentimiento_ads FROM usuarios WHERE id = %s", (usuario_id,), leer=True)
+    return bool(filas and filas[0]["consentimiento_ads"])
+
+
 def correos_para_promociones() -> list:
     """Las cuentas activas que aceptaron promociones, para subirlas al servicio de envío (Brevo, Mailchimp…)."""
     return _ejecutar("SELECT nombre, usuario, email, promociones_fecha FROM usuarios "
@@ -575,13 +598,15 @@ def _usuario_libre(base: str) -> str:
 def entrar_con_google(email: str, nombre: str = "", verificado: bool = False, origen: str = ""):
     """Entra con la cuenta de Google; la primera vez la registra en plan "prueba", con el canal por el que llegó
     («origen»: instagram, google, whatsapp…; solo al crearla, nunca después).
-    Devuelve (usuario, token); si no puede entrar, ValueError con el motivo."""
+    Devuelve (usuario, token); si no puede entrar, ValueError con el motivo. El usuario trae «es_nuevo»: True solo
+    cuando esta entrada acaba de crear la cuenta."""
     email = (email or "").strip().lower()
     if not email or not verificado:
         raise ValueError("Google no confirmó el correo de esta cuenta.")
     if email_desechable(email):
         raise ValueError("Ese correo es temporal. Entre con su correo de siempre (Gmail o el de su estudio).")
     filas = _ejecutar(f"{_CUENTA} WHERE lower(u.email) = %s", (email,), leer=True)
+    es_nuevo = not filas
     if not filas:
         # clave vacía: estas cuentas no pueden entrar con contraseña, solo con Google
         _ejecutar("INSERT INTO usuarios (usuario, nombre, clave, email, plan, prueba_hasta, plantillas, origen) "
@@ -592,7 +617,7 @@ def entrar_con_google(email: str, nombre: str = "", verificado: bool = False, or
     motivo = _bloqueo(filas[0])
     if motivo and not por_pagar(filas[0]):
         raise ValueError(motivo)
-    return _limpio(filas[0]), _nueva_sesion(filas[0]["id"])
+    return {**_limpio(filas[0]), "es_nuevo": es_nuevo}, _nueva_sesion(filas[0]["id"])
 
 
 # ── Correos temporales ───────────────────────────

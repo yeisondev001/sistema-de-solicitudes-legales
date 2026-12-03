@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { anotarCanal } from '@/lib/canal'
+import { iniciarPixel } from '@/lib/pixel'
+import PixelRutas from './PixelRutas.tsx'
 import App from './App.tsx'
 import './index.css'
 
@@ -15,10 +17,14 @@ if (location.hostname === 'papinianord.com') {
   import('@/lib/avisos').then((m) => m.iniciarAvisos()).catch(() => {})
 }
 
+// Meta Pixel (lib/pixel.ts): solo si la persona lo aceptó en el aviso de cookies y solo en papinianord.com
+iniciarPixel()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <TooltipProvider delayDuration={300}>
+        <PixelRutas />
         <App />
         <Toaster position="bottom-center" richColors={false} />
       </TooltipProvider>

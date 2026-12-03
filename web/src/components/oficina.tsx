@@ -18,6 +18,7 @@ import { Progress } from '@/components/ui/progress'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { aplicarConsentimientoAds } from '@/lib/pixel'
 import { useSesion } from '@/lib/sesion'
 import { iniciales, NOMBRE_APP } from '@/lib/tema'
 import type { Perfil } from '@/lib/tipos'
@@ -156,6 +157,24 @@ function Cuenta({ abrirApariencia }: { abrirApariencia: () => void }) {
           className="h-10 text-[0.95rem]"
         >
           Recibir promociones
+        </DropdownMenuCheckboxItem>
+        {/* Ley 172-13: las cookies de publicidad (Meta) solo con su permiso, y las puede quitar cuando quiera */}
+        <DropdownMenuCheckboxItem
+          checked={perfil.consentimiento_ads === true}
+          onSelect={(ev) => ev.preventDefault()}
+          onCheckedChange={(acepta) => {
+            api
+              .post<Perfil>('/api/consentimiento-ads', { acepta })
+              .then((p) => {
+                cambiarPerfil(p)
+                aplicarConsentimientoAds(acepta)
+                toast.success(acepta ? 'Medimos los anuncios con Meta.' : 'Ya no se manda nada a Meta.')
+              })
+              .catch(() => toast.error('No se pudo guardar. Intente en un momento.'))
+          }}
+          className="h-10 text-[0.95rem]"
+        >
+          Cookies de publicidad
         </DropdownMenuCheckboxItem>
         {perfil.es_admin && (
           <DropdownMenuItem onSelect={() => navegar('/usuarios')} className="h-10 text-[0.95rem]">

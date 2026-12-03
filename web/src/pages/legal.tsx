@@ -99,6 +99,7 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           </li>
           <li>Cuántas consultas hace por día (para el límite de su plan).</li>
           <li>Si aceptó recibir novedades y promociones por correo, y la fecha en que lo aceptó o lo quitó.</li>
+          <li>Si aceptó las cookies de publicidad (Meta), y la fecha en que lo aceptó o lo quitó.</li>
           <li>Los datos del pago los guarda Polar; nosotros no vemos su tarjeta.</li>
         </ul>
         <h2>Para qué los usamos</h2>
@@ -119,7 +120,7 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           (en Estados Unidos), Cloudflare para proteger la página contra ataques y contar las visitas a las páginas públicas
           (sin cookies y sin datos de quién visita), Sentry para avisarnos cuando algo falla (solo el error y la pantalla
           donde ocurrió, nunca lo que usted escribe o sube), Microsoft Clarity en las páginas públicas si usted lo
-          acepta (ver «Cookies»), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
+          acepta (ver «Cookies»), Meta (el Pixel de Instagram y Facebook) si usted lo acepta, para medir qué anuncios traen cuentas y pagos (ver «Cookies»), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
           redactar la respuesta, Google para la entrada con su cuenta y Polar para los pagos. Por eso le pedimos
           no escribir en las consultas datos personales de sus clientes.
         </p>
@@ -136,8 +137,14 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           Dentro de la app usamos una sola cookie, la que mantiene abierta su sesión. En las páginas públicas (la portada,
           las calculadoras, el blog y la entrada), y solo si usted lo acepta en el aviso, usamos Microsoft Clarity para
           ver de forma anónima cómo se navegan (clics y desplazamiento) y mejorarlas. Clarity pone sus propias cookies y
-          tapa lo que usted escribe. No se usa cuando usted tiene la sesión abierta. Puede cambiar su respuesta cuando
-          quiera en «Preferencias de cookies», al pie de la página. No usamos cookies de publicidad.
+          tapa lo que usted escribe. No se usa cuando usted tiene la sesión abierta. También, solo si usted lo acepta,
+          usamos el Pixel de Meta (Instagram y Facebook) para saber qué anuncios traen cuentas y pagos: manda a Meta las páginas
+          públicas que visita y cuándo crea su cuenta o paga. Guardamos en su cuenta si aceptó estas cookies de
+          publicidad y la fecha. Si las aceptó, cuando usted paga compartimos con Meta su correo cifrado (SHA-256), el
+          número de su cuenta también cifrado y el valor del pago, solo para medir anuncios. Si no las aceptó, no se
+          manda nada de su pago. Nunca mandamos sus consultas, casos, expedientes ni escritos. Puede cambiar su respuesta
+          cuando quiera en «Preferencias de cookies», al pie de la página, o en «Cookies de publicidad» en el menú de su
+          cuenta.
         </p>
         <h2>Sus derechos</h2>
         <p>

@@ -121,6 +121,67 @@ def crear_portal(u: dict) -> str:
     return r["customer_portal_url"]
 
 
+# ── Meta: el pago confirmado (API de conversiones) ────────
+# Variables de Render: META_CAPI_TOKEN (Events Manager → papinianord → Configuración → API de conversiones),
+# META_PIXEL_ID, META_API_VERSION (la versión actual de la Graph API) y, solo mientras se prueba, META_TEST_EVENT_CODE.
+# A Meta solo va el evento, el valor del plan y el correo y el número de cuenta cifrados (SHA-256). Nada de casos,
+# consultas, expedientes ni nombres de clientes.
+META_PIXEL_ID = os.environ.get("META_PIXEL_ID", "1677872747208779").strip()
+META_API_VERSION = os.environ.get("META_API_VERSION", "v23.0").strip()
+
+
+def _h(valor: str) -> str:
+    return hashlib.sha256(valor.strip().lower().encode()).hexdigest()
+
+
+def compra_confirmada(cuerpo: bytes) -> dict | None:
+    """Si el aviso de Polar es un pago cobrado de verdad («order.paid», con monto mayor que cero), devuelve lo que
+    necesita meta_purchase; si no (pruebas gratis, renovaciones, otros avisos), None. Polar manda los montos en centavos."""
+    try:
+        evento = json.loads(cuerpo)
+    except ValueError:
+        return None
+    if evento.get("type") != "order.paid":
+        return None
+    d = evento.get("data") or {}
+    if d.get("paid") is False or d.get("billing_reason") == "subscription_cycle":
+        return None   # renovaciones: no se cuentan como compra nueva
+    centavos = d.get("total_amount") if d.get("total_amount") is not None else d.get("amount")
+    if not isinstance(centavos, (int, float)) or centavos <= 0 or not d.get("id"):
+        return None
+    cliente = d.get("customer") or {}
+    return {"order_id": str(d["id"]), "valor": centavos / 100, "moneda": str(d.get("currency") or "usd").upper(),
+            "plan": str((d.get("product") or {}).get("name") or ""), "email": cliente.get("email"),
+            "usuario_id": cliente.get("external_id")}
+
+
+async def meta_purchase(order_id: str, valor: float, moneda: str, plan: str, email: str | None, usuario_id: str | None):
+    """Manda el Purchase a Meta. Nunca rompe el aviso de Polar: si algo falla, solo lo anota."""
+    token = os.environ.get("META_CAPI_TOKEN", "").strip()
+    if not token:
+        return
+    user_data = {}
+    if email:
+        user_data["em"] = [_h(email)]
+    if usuario_id:
+        user_data["external_id"] = [_h(str(usuario_id))]
+    evento = {"event_name": "Purchase", "event_time": int(time.time()), "event_id": f"pago_{order_id}",
+              "action_source": "website", "event_source_url": "https://papinianord.com", "user_data": user_data,
+              "custom_data": {"value": round(valor, 2), "currency": moneda, "content_name": plan}}
+    carga = {"data": [evento]}
+    prueba = os.environ.get("META_TEST_EVENT_CODE", "").strip()
+    if prueba:
+        carga["test_event_code"] = prueba
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(f"https://graph.facebook.com/{META_API_VERSION}/{META_PIXEL_ID}/events",
+                             params={"access_token": token}, json=carga)
+        if r.status_code >= 400:
+            logging.getLogger("papiniano").warning("Meta CAPI error %s: %s", r.status_code, r.text[:300])
+    except Exception as ex:
+        logging.getLogger("papiniano").warning("Meta CAPI falló: %s", type(ex).__name__)
+
+
 # ── el aviso de Polar (Standard Webhooks) ────────
 def firma_valida(cuerpo: bytes, cabeceras) -> bool:
     secreto = os.environ.get("POLAR_WEBHOOK_SECRET", "").strip()

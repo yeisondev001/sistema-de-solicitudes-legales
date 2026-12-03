@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, unquote, urlencode
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -187,6 +187,7 @@ def _perfil(u: dict) -> dict:
     perfil["propios"] = cuentas.con_propios(u["plan"])
     perfil["por_pagar"] = bool(u.get("por_pagar"))
     perfil["promociones"] = bool(u.get("promociones"))
+    perfil["consentimiento_ads"] = u.get("consentimiento_ads")   # True, False o None (todavía no respondió)
     perfil["prueba"] = perfil["basico"] = None
     # la cajita de lo que le queda: solo en la prueba y en el Aspirante (el Abogado no ve su tope)
     tope = cuentas.tope_diario(u["plan"]) if u["plan"] in ("prueba", "basico") else None
@@ -372,6 +373,10 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
     r = RedirectResponse("/", 302)
     r.delete_cookie("google_estado", path="/")
     r.delete_cookie("google_canal", path="/")
+    if u.get("es_nuevo"):
+        # cuenta recién creada: la web (lib/pixel.ts) lo lee una vez para anotar el registro en el Meta Pixel y la borra.
+        # Solo el número de la cuenta; por eso no es httponly.
+        r.set_cookie("pixel_nuevo", str(u["id"]), max_age=600, httponly=False, samesite="lax", secure=SEGURO, path="/")
     _poner_sesion(r, token)
     return r
 
@@ -425,7 +430,7 @@ def pagos_portal(u=Depends(usuario_para_pagar)):
 
 
 @app.post("/api/pagos/aviso")
-async def pagos_aviso(request: Request):
+async def pagos_aviso(request: Request, tareas: BackgroundTasks):
     """Polar avisa aquí cada pago, cambio o cancelación. Solo vale si trae la firma correcta."""
     cuerpo = await request.body()
     if not pagos.firma_valida(cuerpo, request.headers):
@@ -435,6 +440,10 @@ async def pagos_aviso(request: Request):
     except ValueError:
         raise HTTPException(400, "Aviso mal formado.")
     logging.getLogger("papiniano").info("Aviso de Polar: %s", hecho)
+    compra = pagos.compra_confirmada(cuerpo)
+    # a Meta solo va si esa cuenta aceptó las cookies de publicidad (consentimiento_ads); sin cuenta o sin respuesta, no
+    if compra and cuentas.acepta_ads(compra["usuario_id"]):
+        tareas.add_task(pagos.meta_purchase, **compra)   # después de responderle a Polar, para que no reintente
     return {"ok": True, "hecho": hecho}
 
 
@@ -465,6 +474,17 @@ def cambiar_letra(datos: Letra, u=Depends(usuario_actual)):
 
 class Promociones(BaseModel):
     acepta: bool
+
+
+class ConsentimientoAds(BaseModel):
+    acepta: bool
+
+
+@app.post("/api/consentimiento-ads")
+def cambiar_consentimiento_ads(datos: ConsentimientoAds, u=Depends(usuario_actual)):
+    """Aceptar o quitar las cookies de publicidad (Meta): el aviso de cookies al entrar o el menú de la cuenta."""
+    cuentas.poner_consentimiento_ads(u["id"], datos.acepta)
+    return _perfil({**u, "consentimiento_ads": datos.acepta})
 
 
 @app.post("/api/promociones")

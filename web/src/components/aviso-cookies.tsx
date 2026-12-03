@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { AVISO_COOKIES, cargarClarity, decision, detenerClarity, guardarDecision } from '@/lib/medicion'
+import { cargarPixel, detenerPixel, vistaPagina } from '@/lib/pixel'
 
 /**
  * El aviso de cookies de las páginas públicas (solo sin sesión, ver lib/medicion.ts). Las dos respuestas pesan lo
@@ -24,8 +25,14 @@ export function AvisoCookies() {
 
   function responder(v: 'si' | 'no') {
     guardarDecision(v)
-    if (v === 'si') cargarClarity()
-    else detenerClarity(true)
+    if (v === 'si') {
+      cargarClarity()
+      cargarPixel()
+      vistaPagina(location.pathname)
+    } else {
+      detenerClarity(true)
+      detenerPixel()
+    }
     setAbierto(false)
   }
 
@@ -36,7 +43,7 @@ export function AvisoCookies() {
       className="fixed inset-x-3 bottom-3 z-50 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-papel-borde bg-card px-4 py-3 shadow-lg sm:right-auto sm:left-5 sm:max-w-md"
     >
       <p className="min-w-0 flex-1 basis-56 text-[0.92rem] text-ink">
-        Usamos cookies para mejorar esta página.{' '}
+        Usamos cookies para mejorar esta página y medir nuestros anuncios.{' '}
         <Link to="/privacidad" className="text-marca-texto underline underline-offset-2">
           Más información
         </Link>
