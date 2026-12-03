@@ -91,7 +91,7 @@ export default function Usuarios() {
                         className="h-11 rounded-lg border border-input bg-background px-3 text-[0.95rem] text-ink disabled:opacity-60"
                       >
                         {PLANES.map((p) => (
-                          <option key={p} value={p}>{p === 'basico' ? 'básico' : p}</option>
+                          <option key={p} value={p}>{p === 'basico' ? 'aspirante' : p}</option>
                         ))}
                       </select>
                       <Input

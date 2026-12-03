@@ -88,7 +88,7 @@ function CajaPrueba() {
   const aviso = usado >= 100 ? 'Ya usó las de hoy. Mañana sigue.' : usado >= 80 ? 'Le quedan pocas por hoy.' : null
   return (
     <div className="space-y-2 border-t border-sidebar-border px-2.5 pt-4">
-      <p className="text-[0.8rem] font-bold tracking-wide text-nav-sub">{perfil.prueba ? 'PRUEBA GRATIS' : 'PLAN BÁSICO'}</p>
+      <p className="text-[0.8rem] font-bold tracking-wide text-nav-sub">{perfil.prueba ? 'PRUEBA GRATIS' : 'PLAN ASPIRANTE'}</p>
       {perfil.prueba && (
         <p className="font-heading text-xl text-sobre-panel">
           Quedan {perfil.prueba.dias} día{perfil.prueba.dias === 1 ? '' : 's'}
