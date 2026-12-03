@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { Papiniano } from '@/components/papiniano'
 import { claseBotonPlan, InterruptorCiclo, TarjetaPlan } from '@/components/tarjeta-plan'
-import { Antetitulo, CabeceraPublica, PiePublico } from '@/components/publico'
+import { Antetitulo, AvisoTerminos, CabeceraPublica, EmpieceGratis, PiePublico } from '@/components/publico'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { VideoPapiniano } from '@/components/video-papiniano'
 import { api } from '@/lib/api'
@@ -194,14 +194,14 @@ export default function Inicio() {
               las leyes, le muestra la página exacta de cada cita y le redacta el escrito.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <a href="/entrar" className="rounded-lg bg-boton px-6 py-4 text-[1.05rem] font-bold text-sobre-boton hover:bg-boton/90">
-                Empiece gratis
-              </a>
+              <EmpieceGratis className="rounded-lg bg-boton px-6 py-4 text-[1.05rem] font-bold text-sobre-boton hover:bg-boton/90" />
               <a href="#como" className="rounded-lg border border-regla bg-card px-6 py-4 text-[1.05rem] font-bold text-ink hover:border-marca">
                 Ver cómo funciona
               </a>
             </div>
-            <p className="text-[0.92rem] text-ink-soft">{prueba.dias} días gratis, sin tarjeta. Entra con su cuenta de Gmail.</p>
+            <p className="text-[0.92rem] text-ink-soft">
+              {prueba.dias} días gratis, sin tarjeta. Entra con su cuenta de Gmail. <AvisoTerminos />
+            </p>
           </div>
           {/* en pantallas grandes la app se sale un poco hacia la derecha, para que se lea mejor; el texto queda alineado con el menú */}
           <div className="min-[1500px]:-mr-24 min-[1700px]:-mr-40">
@@ -434,10 +434,9 @@ export default function Inicio() {
               <div className="space-y-2">
                 <h2 className="font-heading text-[2rem] leading-tight font-medium md:text-[2.4rem]">Pruébelo con su próximo caso.</h2>
                 <p className="text-[1.05rem] text-nav">{prueba.dias} días gratis. Sin tarjeta. Entra con su cuenta de Gmail.</p>
+                <p className="text-[0.9rem] text-nav"><AvisoTerminos /></p>
               </div>
-              <a href="/entrar" className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
-                Empiece gratis
-              </a>
+              <EmpieceGratis className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background" />
             </div>
           </div>
         </section>

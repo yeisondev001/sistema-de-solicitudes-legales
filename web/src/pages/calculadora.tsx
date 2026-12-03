@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Campo, ENTRADA, SELECT } from '@/components/agenda'
 import { PreguntasFrecuentes } from '@/components/preguntas'
-import { Antetitulo, CabeceraPublica, PiePublico } from '@/components/publico'
+import { Antetitulo, AvisoTerminos, CabeceraPublica, EmpieceGratis, PiePublico } from '@/components/publico'
 import { Input } from '@/components/ui/input'
 import { hoyIso } from '@/lib/fechas'
 import {
@@ -411,10 +411,11 @@ export default function Calculadora() {
               {NOMBRE_APP} hace este cálculo dentro de la conversación, le busca las sentencias de la Suprema Corte sobre el
               caso y le redacta el escrito en Word.
             </p>
+            <p className="text-[0.9rem] text-nav"><AvisoTerminos /></p>
           </div>
-          <a href="/entrar" className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
+          <EmpieceGratis className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
             Pruébelo 5 días gratis
-          </a>
+          </EmpieceGratis>
         </section>
 
         {/* la explicación: para quien quiere entender el cálculo, y para que Google sepa de qué trata la página */}

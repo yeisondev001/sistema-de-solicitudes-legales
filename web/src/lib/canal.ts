@@ -51,3 +51,9 @@ export function canal(): string {
     return ''
   }
 }
+
+/** Entrar con Google, llevando de dónde llegó la visita (se guarda solo si la cuenta es nueva). */
+export function urlGoogle(): string {
+  const c = canal()
+  return c ? `/api/google?canal=${encodeURIComponent(c)}` : '/api/google'
+}

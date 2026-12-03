@@ -1,7 +1,31 @@
 import { Link } from 'react-router-dom'
 import { Logo } from '@/components/logo'
+import { urlGoogle } from '@/lib/canal'
 import { abrirAvisoCookies } from '@/lib/medicion'
 import { NOMBRE_APP } from '@/lib/tema'
+
+/**
+ * «Empiece gratis»: va directo a escoger su Gmail (sin pasar por /entrar), y al volver ya está en su prueba.
+ * Al lado del botón va siempre <AvisoTerminos />, que en /entrar decía la pantalla de entrada.
+ */
+export function EmpieceGratis({ className, children = 'Empiece gratis' }: { className: string; children?: React.ReactNode }) {
+  return (
+    <a href={urlGoogle()} className={className}>
+      {children}
+    </a>
+  )
+}
+
+/** Lo que acepta al empezar con Google desde la página pública. */
+export function AvisoTerminos({ className = '' }: { className?: string }) {
+  return (
+    <span className={className}>
+      Al empezar acepta los{' '}
+      <Link to="/terminos" className="underline">términos</Link> y la{' '}
+      <Link to="/privacidad" className="underline">política de privacidad</Link>.
+    </span>
+  )
+}
 
 /** Arriba de las páginas públicas: el logo, el menú y los botones para entrar o empezar. */
 export function CabeceraPublica({ conMenu = true }: { conMenu?: boolean }) {
@@ -25,9 +49,7 @@ export function CabeceraPublica({ conMenu = true }: { conMenu?: boolean }) {
             Entrar
           </Link>
           {/* en el celular no cabe: el botón grande está justo debajo */}
-          <a href="/entrar" className="hidden rounded-lg bg-boton px-5 py-2.5 font-bold text-sobre-boton hover:bg-boton/90 sm:inline-block">
-            Empiece gratis
-          </a>
+          <EmpieceGratis className="hidden rounded-lg bg-boton px-5 py-2.5 font-bold text-sobre-boton hover:bg-boton/90 sm:inline-block" />
         </div>
       </div>
     </header>
