@@ -412,7 +412,7 @@ export default function Calculadora() {
               caso y le redacta el escrito en Word.
             </p>
           </div>
-          <a href="/#planes" className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
+          <a href="/entrar" className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
             Pruébelo 5 días gratis
           </a>
         </section>

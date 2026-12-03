@@ -194,7 +194,7 @@ export default function Inicio() {
               las leyes, le muestra la página exacta de cada cita y le redacta el escrito.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <a href="/#planes" className="rounded-lg bg-boton px-6 py-4 text-[1.05rem] font-bold text-sobre-boton hover:bg-boton/90">
+              <a href="/entrar" className="rounded-lg bg-boton px-6 py-4 text-[1.05rem] font-bold text-sobre-boton hover:bg-boton/90">
                 Empiece gratis
               </a>
               <a href="#como" className="rounded-lg border border-regla bg-card px-6 py-4 text-[1.05rem] font-bold text-ink hover:border-marca">
@@ -435,7 +435,7 @@ export default function Inicio() {
                 <h2 className="font-heading text-[2rem] leading-tight font-medium md:text-[2.4rem]">Pruébelo con su próximo caso.</h2>
                 <p className="text-[1.05rem] text-nav">{prueba.dias} días gratis. Sin tarjeta. Entra con su cuenta de Gmail.</p>
               </div>
-              <a href="/#planes" className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
+              <a href="/entrar" className="shrink-0 rounded-lg bg-card px-6 py-4 text-[1.05rem] font-bold text-marca-texto hover:bg-background">
                 Empiece gratis
               </a>
             </div>
