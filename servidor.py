@@ -1715,8 +1715,9 @@ PAGINAS_PUBLICAS = {
     "reembolso": ("Política de reembolso · Papiniano", "Cuándo y cómo se devuelve un pago de Papiniano.", None),
     "contacto": ("Contacto · Papiniano", "Escríbale a Papiniano: preguntas, el plan Buffet o algo que no funciona.", None),
     "entrar": ("Entrar · Papiniano", "Entre a Papiniano con su cuenta de Gmail o con su usuario y contraseña.", None),
-    # la página de los anuncios y de los mensajes de Instagram (pages/prueba-gratis.tsx): no va en el mapa del sitio,
-    # pero sí se deja leer y cuenta las visitas como las demás
+    # la página de los anuncios y de los mensajes de Instagram (pages/prueba-gratis.tsx): un apartado OCULTO (lo pidió
+    # el dueño): ningún enlace del sitio lleva a ella, no va en el mapa del sitio ni a Google (NO_INDEXAR), pero sí se
+    # deja leer (el revisor de anuncios de Meta y la vista previa de los mensajes) y cuenta las visitas
     "prueba-gratis": (
         "Pruébelo 5 días gratis · Papiniano, asistente jurídico para abogados dominicanos",
         "Deje de perder la tarde buscando sentencias y armando escritos: Papiniano le busca la jurisprudencia y la ley "
@@ -1820,8 +1821,11 @@ def _resumen_portada() -> str:
         f'<a href="{base}/contacto">Contacto</a></p>')
 
 
-# páginas públicas que Google no debe mostrar: la entrada no le sirve a quien busca
-NO_INDEXAR = {"entrar"}
+# páginas públicas que Google no debe mostrar: la entrada no le sirve a quien busca, y /prueba-gratis es solo para los
+# anuncios (quien busca en Google llega a la portada)
+NO_INDEXAR = {"entrar", "prueba-gratis"}
+# de esas, las que igual cuentan las visitas: sin el contador no se sabría cuántos llegan de los anuncios
+CONTAR_SIN_INDEXAR = {"prueba-gratis"}
 # las pantallas de la app (sin sesión piden entrar): existen, pero no son para Google. Son las mismas de RUTAS_APP en
 # web/src/App.tsx; cualquier otra dirección responde 404. Si se agrega una pantalla, agregarla en los dos lados.
 RUTAS_APP = re.compile(r"(papiniano|expedientes|redaccion)(/[^/]+)?|plan|modelos|redactar|biblioteca|usuarios|errores|oficina|agenda")
@@ -1885,9 +1889,10 @@ CONTADOR_VISITAS = ("<script type=\"module\" src=\"https://static.cloudflareinsi
 
 
 def _pagina(titulo: str, descripcion: str, resumen: str | None, direccion: str | None, noindex: bool,
-            datos: dict | None = None) -> str:
+            datos: dict | None = None, contar: bool | None = None) -> str:
     """index.html con el título, la descripción, la dirección canónica (si la hay), «noindex» (si va) y, en lugar del
-    resumen de la portada, el de esta página. «datos»: una ficha JSON-LD más (la de un artículo del blog)."""
+    resumen de la portada, el de esta página. «datos»: una ficha JSON-LD más (la de un artículo del blog).
+    «contar»: si lleva el contador de visitas (sin decirlo, solo las que van a Google)."""
     html = (PANTALLAS / "index.html").read_text(encoding="utf-8")
     t, d = escape(titulo, quote=True), escape(descripcion, quote=True)
     html = re.sub(r"<title>.*?</title>", f"<title>{t}</title>", html, count=1)
@@ -1904,7 +1909,7 @@ def _pagina(titulo: str, descripcion: str, resumen: str | None, direccion: str |
         # «</» escapado: así nada del texto puede cerrar el <script>
         extra += ('    <script type="application/ld+json">'
                   + json.dumps(datos, ensure_ascii=False).replace("</", "<\\/") + "</script>\n")
-    if not noindex and os.environ.get("RENDER"):
+    if (not noindex if contar is None else contar) and os.environ.get("RENDER"):
         extra += f"    {CONTADOR_VISITAS}\n"
     html = html.replace("</head>", extra + "  </head>", 1)
     if resumen:
@@ -1920,8 +1925,9 @@ def _indice(ruta) -> str:
         if ruta == "":
             resumen = _resumen_portada()   # se arma aquí: lleva la lista de las guías del blog
         datos = None if es_404 or ruta not in DATOS_PAGINA else DATOS_PAGINA[ruta]()
+        noindex = es_404 or ruta in NO_INDEXAR
         _INDICE[ruta] = _pagina(titulo, descripcion, resumen, None if es_404 else f"{_origen()}/{ruta}",
-                                es_404 or ruta in NO_INDEXAR, datos)
+                                noindex, datos, contar=not noindex or ruta in CONTAR_SIN_INDEXAR)
     return _INDICE[ruta]
 
 
