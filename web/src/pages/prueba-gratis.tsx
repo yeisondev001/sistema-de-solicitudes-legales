@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronRight, X } from 'lucide-react'
+import { Check, ChevronRight, Smartphone, X } from 'lucide-react'
 import { AvisoTerminos, CabeceraPublica, EmpieceGratis, Antetitulo } from '@/components/publico'
 import { InterruptorCiclo } from '@/components/tarjeta-plan'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -19,10 +19,11 @@ import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
  * /prueba-gratis: la página APARTE a donde llegan los anuncios de Meta y los mensajes de Instagram. La portada
  * (pages/inicio.tsx) no se toca: esta tiene un solo trabajo, que el abogado empiece su prueba gratis o elija su plan.
  *
- * Corta a propósito (el dueño: «la landing no puede ser tan larga»): unas 6 pantallas en el celular, donde la ven casi
+ * Corta a propósito (el dueño: «la landing no puede ser tan larga»): unas 7 pantallas en el celular, donde la ven casi
  * todos, dentro del navegador de Instagram.
  *   1. Arriba, el problema, la promesa y el botón (cabe en la primera pantalla aunque el aviso de cookies tape el pie).
- *   2. Papiniano trabajando (la demostración en formato de teléfono) y lo que hace, en cuatro etiquetas.
+ *   2. Lo que hace, en cuatro etiquetas, y Papiniano trabajando: primero en un monitor y después en un celular,
+ *      «Y también lo puede hacer desde su celular» (lo pidió el dueño).
  *   3. Lo que dicen los colegas: en el celular se pasan de lado.
  *   4. Los planes, en tres filas: tocar una lleva a escoger su Gmail y de ahí a pagar.
  *   5. Tres dudas y el cierre con los 3 pasos.
@@ -165,26 +166,32 @@ export default function PruebaGratis() {
           </div>
         </section>
 
-        {/* Papiniano trabajando (en el celular, en formato de teléfono) y lo que hace */}
+        {/* Papiniano trabajando: primero en el monitor de la oficina y después en el celular («también desde su
+            celular»), y lo que hace en cuatro etiquetas */}
         <section className="border-b border-papel-borde bg-card">
           <div className={cn(SECCION, 'space-y-6 md:space-y-10')}>
             <Encabezado antetitulo="ASÍ FUNCIONA" titulo="Usted pregunta. Papiniano busca, cita y redacta." />
-            <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-12">
-              {/* en el celular, cuatro etiquetas en dos columnas; en la computadora, la frase entera */}
-              <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-4">
-                {HACE.map(([corto, largo]) => (
-                  <li
-                    key={corto}
-                    className="flex items-center gap-2 rounded-lg bg-background px-3 py-2.5 text-[0.95rem] leading-tight font-bold lg:items-start lg:gap-3 lg:bg-transparent lg:p-0 lg:text-[1.15rem] lg:leading-normal lg:font-normal"
-                  >
-                    <Check className="size-4 shrink-0 text-marca-texto lg:mt-1 lg:size-5" strokeWidth={2.5} aria-hidden />
-                    <span className="lg:hidden">{corto}</span>
-                    <span className="hidden lg:inline">{largo}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mx-auto w-full max-w-[400px] lg:max-w-none">
-                <VideoPapiniano formato="auto" />
+            {/* en el celular, cuatro etiquetas en dos columnas; en la computadora, la frase entera en cuatro columnas */}
+            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-8">
+              {HACE.map(([corto, largo]) => (
+                <li
+                  key={corto}
+                  className="flex items-center gap-2 rounded-lg bg-background px-3 py-2.5 text-[0.95rem] leading-tight font-bold lg:items-start lg:gap-3 lg:bg-transparent lg:p-0 lg:text-[1.05rem] lg:leading-normal lg:font-normal"
+                >
+                  <Check className="size-4 shrink-0 text-marca-texto lg:mt-1 lg:size-5" strokeWidth={2.5} aria-hidden />
+                  <span className="lg:hidden">{corto}</span>
+                  <span className="hidden lg:inline">{largo}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-end md:gap-10">
+              <Monitor />
+              <div className="space-y-3">
+                <p className="mx-auto max-w-[290px] text-center text-[1.02rem] leading-snug font-bold text-balance md:max-w-[250px] lg:max-w-[270px]">
+                  <Smartphone className="mr-1 inline-block size-5 align-[-0.25em] text-marca-texto" aria-hidden />
+                  Y también lo puede hacer desde su celular.
+                </p>
+                <Telefono />
               </div>
             </div>
           </div>
@@ -382,6 +389,43 @@ function Encabezado({ antetitulo, titulo, claro = false }: { antetitulo: string;
     <div className="max-w-[760px] space-y-2">
       <Antetitulo claro={claro}>{antetitulo}</Antetitulo>
       <h2 className="font-heading text-[1.7rem] leading-tight font-medium text-balance md:text-[2.5rem]">{titulo}</h2>
+    </div>
+  )
+}
+
+// el marco oscuro del monitor y del teléfono dibujados (madera muy oscura, para que no se vea negro de catálogo)
+const MARCO = 'bg-[#231a14] shadow-[0_40px_80px_-30px_rgb(40_25_15/0.45)]'
+const SIN_MARCO = 'rounded-none border-0 shadow-none'
+
+/** La demostración dentro de un monitor de oficina: la app como se ve en la computadora */
+function Monitor() {
+  return (
+    <div className="w-full">
+      <div className={cn(MARCO, 'rounded-xl p-1.5 md:rounded-2xl md:p-2.5')}>
+        <VideoPapiniano className={cn(SIN_MARCO, 'rounded-md md:rounded-lg')} />
+      </div>
+      {/* el pie del monitor */}
+      <div aria-hidden className="mx-auto h-4 w-[16%] bg-[#3a2c22] [clip-path:polygon(14%_0,86%_0,100%_100%,0_100%)] md:h-8" />
+      <div aria-hidden className="mx-auto h-1.5 w-[32%] rounded-full bg-[#4a3a2e] md:h-2" />
+    </div>
+  )
+}
+
+/** La misma demostración dentro de un teléfono: la app como se ve en el celular */
+function Telefono() {
+  return (
+    <div className={cn(MARCO, 'mx-auto w-[min(290px,100%)] rounded-[2.4rem] p-2 md:w-[250px] lg:w-[270px]')}>
+      <div className="overflow-hidden rounded-[1.9rem] bg-background">
+        {/* la barra de arriba del teléfono: la hora, la cámara y la batería */}
+        <div aria-hidden className="relative flex h-7 items-center justify-between px-6 text-[0.72rem] font-bold text-ink">
+          <span>9:41</span>
+          <span className="absolute top-1.5 left-1/2 h-4 w-16 -translate-x-1/2 rounded-full bg-[#231a14]" />
+          <span className="flex h-2.5 w-5 rounded-[3px] border border-ink/70 p-px">
+            <span className="w-3/4 rounded-[1px] bg-ink/70" />
+          </span>
+        </div>
+        <VideoPapiniano formato="celular" className={SIN_MARCO} />
+      </div>
     </div>
   )
 }

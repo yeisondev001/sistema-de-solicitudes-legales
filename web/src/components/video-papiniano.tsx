@@ -67,15 +67,17 @@ const tecleado = (texto: string, desde: number, t: number) =>
  * No es un archivo de video sino una animación (pesa casi nada). Es una ilustración, no una consulta real.
  * Arranca sola cuando se ve en pantalla y se repite, sin barra ni botones; tocándola se pausa.
  * Sin movimiento (preferencia del sistema) queda quieta en la respuesta hasta que la toquen.
+ * formato: «compu» (como en una laptop), «celular» (siempre como en un teléfono) o «auto» (teléfono si la caja es
+ * angosta). className cambia el marco de afuera (p. ej. sin borde ni sombra, dentro de un monitor o un teléfono dibujado).
  */
-export function VideoPapiniano({ formato = 'compu' }: { formato?: 'compu' | 'auto' }) {
+export function VideoPapiniano({ formato = 'compu', className }: { formato?: 'compu' | 'auto' | 'celular'; className?: string }) {
   const [t, setT] = useState(() => (quieto() ? T.cita + 600 : 0))
   const [pausado, setPausado] = useState(quieto)
   const [visible, setVisible] = useState(false)
   const [ancho, setAncho] = useState(ANCHO * 0.8)
   const caja = useRef<HTMLDivElement>(null)
   const andando = visible && !pausado
-  const celular = formato === 'auto' && ancho < ANGOSTA
+  const celular = formato === 'celular' || (formato === 'auto' && ancho < ANGOSTA)
   const [w, h] = celular ? [ANCHO_CELULAR, ALTO_CELULAR] : [ANCHO, ALTO]
   const escala = ancho / w
 
@@ -107,7 +109,7 @@ export function VideoPapiniano({ formato = 'compu' }: { formato?: 'compu' | 'aut
   return (
     <div
       ref={caja}
-      className="relative overflow-hidden rounded-xl border border-papel-borde bg-background shadow-[0_40px_80px_-30px_rgb(40_25_15/0.45)]"
+      className={cn('relative overflow-hidden rounded-xl border border-papel-borde bg-background shadow-[0_40px_80px_-30px_rgb(40_25_15/0.45)]', className)}
       style={{ height: h * escala }}
     >
       <p className="sr-only">
