@@ -14,6 +14,7 @@ import Entrada from '@/pages/entrada'
 import Inicio from '@/pages/inicio'
 import Legal from '@/pages/legal'
 import NoEncontrada from '@/pages/no-encontrada'
+import PruebaGratis from '@/pages/prueba-gratis'
 
 // Las pantallas de la app se bajan recién al abrirlas (cada una en su archivo): la página pública, la calculadora y la
 // entrada no cargan todo el programa, y así abren más rápido (Google mide esa velocidad).
@@ -142,6 +143,8 @@ export default function App() {
       <Routes>
         {legales}
         <Route index element={<Inicio />} />
+        {/* la página de los anuncios: solo para empezar la prueba o elegir un plan */}
+        <Route path="prueba-gratis" element={<PruebaGratis />} />
         <Route
           path="entrar"
           element={
@@ -212,8 +215,9 @@ export default function App() {
           <Route path="expedientes" element={<Expedientes />} />
           <Route path="expedientes/:id" element={<Expedientes />} />
           <Route path="agenda" element={<Agenda />} />
-          {/* con sesión, /entrar lleva al Escritorio; lo que no existe es la 404, dentro de la app */}
+          {/* con sesión, /entrar y /prueba-gratis llevan al Escritorio; lo que no existe es la 404, dentro de la app */}
           <Route path="entrar" element={<Navigate to="/" replace />} />
+          <Route path="prueba-gratis" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NoEncontrada dentro />} />
         </Route>
       </Routes>

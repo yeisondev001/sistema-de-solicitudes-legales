@@ -1715,6 +1715,18 @@ PAGINAS_PUBLICAS = {
     "reembolso": ("Política de reembolso · Papiniano", "Cuándo y cómo se devuelve un pago de Papiniano.", None),
     "contacto": ("Contacto · Papiniano", "Escríbale a Papiniano: preguntas, el plan Buffet o algo que no funciona.", None),
     "entrar": ("Entrar · Papiniano", "Entre a Papiniano con su cuenta de Gmail o con su usuario y contraseña.", None),
+    # la página de los anuncios y de los mensajes de Instagram (pages/prueba-gratis.tsx): no va en el mapa del sitio,
+    # pero sí se deja leer y cuenta las visitas como las demás
+    "prueba-gratis": (
+        "Pruébelo 5 días gratis · Papiniano, asistente jurídico para abogados dominicanos",
+        "La ley y la jurisprudencia de su caso, con la página exacta de cada cita, y su escrito en Word. 5 días gratis, "
+        "sin tarjeta: entre con su Gmail.",
+        "<h1>Papiniano: pruébelo 5 días gratis</h1>"
+        "<p>Para abogados de República Dominicana. Pregúntele a Papiniano como a un colega: le responde con la "
+        "jurisprudencia de la Suprema Corte de Justicia y la ley dominicana, le abre la página exacta del PDF oficial de "
+        "cada cita y le redacta el escrito en Word. 5 días gratis, sin tarjeta; al terminar no se le cobra nada.</p>"
+        '<p><a href="https://papinianord.com/entrar">Empiece gratis</a> · '
+        '<a href="https://papinianord.com/#planes">Ver los planes</a></p>'),
 }
 # Las preguntas frecuentes de las calculadoras, con las palabras con que la gente le pregunta a Google y a las IA. Las
 # mismas que muestra la página (web/src/lib/preguntas.json es el único lugar donde se escriben): van al final del texto
