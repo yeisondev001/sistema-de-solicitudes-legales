@@ -1719,12 +1719,12 @@ PAGINAS_PUBLICAS = {
     # pero sí se deja leer y cuenta las visitas como las demás
     "prueba-gratis": (
         "Pruébelo 5 días gratis · Papiniano, asistente jurídico para abogados dominicanos",
-        "La ley y la jurisprudencia de su caso, con la página exacta de cada cita, y su escrito en Word. 5 días gratis, "
-        "sin tarjeta: entre con su Gmail.",
-        "<h1>Papiniano: pruébelo 5 días gratis</h1>"
-        "<p>Para abogados de República Dominicana. Pregúntele a Papiniano como a un colega: le responde con la "
-        "jurisprudencia de la Suprema Corte de Justicia y la ley dominicana, le abre la página exacta del PDF oficial de "
-        "cada cita y le redacta el escrito en Word. 5 días gratis, sin tarjeta; al terminar no se le cobra nada.</p>"
+        "Deje de perder la tarde buscando sentencias y armando escritos: Papiniano le busca la jurisprudencia y la ley "
+        "dominicana y le redacta el escrito en Word. 5 días gratis, sin tarjeta.",
+        "<h1>Deje de perder la tarde buscando sentencias y armando escritos</h1>"
+        "<p>Para abogados de República Dominicana. Cuéntele el caso a Papiniano: le busca la jurisprudencia de la Suprema "
+        "Corte de Justicia y la ley dominicana que aplican, le abre la página exacta del PDF oficial de cada cita y le "
+        "redacta el escrito en Word. Usted revisa y firma. 5 días gratis, sin tarjeta; al terminar no se le cobra nada.</p>"
         '<p><a href="https://papinianord.com/entrar">Empiece gratis</a> · '
         '<a href="https://papinianord.com/#planes">Ver los planes</a></p>'),
 }
