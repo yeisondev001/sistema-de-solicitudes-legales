@@ -1,22 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  BookOpen,
-  Check,
-  Clock,
-  FileText,
-  Quote,
-  Scale,
-  Search,
-  ShieldCheck,
-  Ticket,
-  TriangleAlert,
-  UserCheck,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { Check, ChevronRight, X } from 'lucide-react'
 import { AvisoTerminos, CabeceraPublica, EmpieceGratis, Antetitulo } from '@/components/publico'
-import { claseBotonPlan, InterruptorCiclo, TarjetaPlan } from '@/components/tarjeta-plan'
+import { InterruptorCiclo } from '@/components/tarjeta-plan'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { VideoPapiniano } from '@/components/video-papiniano'
 import { api } from '@/lib/api'
@@ -30,66 +16,35 @@ import { cn } from '@/lib/utils'
 import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
 
 /**
- * /prueba-gratis: la página a donde llegan los anuncios de Meta y los mensajes de Instagram. Tiene un solo trabajo: que
- * el abogado empiece su prueba gratis o elija su plan. No repite la portada: habla del abogado (las horas que pierde
- * buscando sentencias, leyes y haciendo escritos) y de cómo Papiniano se lo resuelve. Sin menú ni pie con enlaces: todo
- * lleva a «Empiece gratis» (directo a escoger su Gmail) o a pagar un plan. Lo que se promete es solo lo que la app hace
- * de verdad (ver la portada, pages/inicio.tsx); la garantía es la de /reembolso (el primer pago, dentro de 7 días).
+ * /prueba-gratis: la página APARTE a donde llegan los anuncios de Meta y los mensajes de Instagram. La portada
+ * (pages/inicio.tsx) no se toca: esta tiene un solo trabajo, que el abogado empiece su prueba gratis o elija su plan.
  *
- * Casi todos la ven en el celular, dentro del navegador de Instagram: se escribe primero para el celular.
- * - Arriba, el botón cabe en la primera pantalla aunque el aviso de cookies tape el pie (todos llegan con él abierto).
- * - La página es corta: los dolores en una lista, la demostración en formato de teléfono (lib VideoPapiniano «auto»),
- *   los testimonios temprano y los planes de uno en uno (se cambia con las pestañas).
- * - Ahí Google no deja entrar: «Empiece gratis» abre el aviso para seguir en Chrome o Safari (lib/navegador.ts).
+ * Corta a propósito (el dueño: «la landing no puede ser tan larga»): unas 6 pantallas en el celular, donde la ven casi
+ * todos, dentro del navegador de Instagram.
+ *   1. Arriba, el problema, la promesa y el botón (cabe en la primera pantalla aunque el aviso de cookies tape el pie).
+ *   2. Papiniano trabajando (la demostración en formato de teléfono) y lo que hace, en cuatro etiquetas.
+ *   3. Lo que dicen los colegas: en el celular se pasan de lado.
+ *   4. Los planes, en tres filas: tocar una lleva a escoger su Gmail y de ahí a pagar.
+ *   5. Tres dudas y el cierre con los 3 pasos.
+ * Sin menú ni enlaces que lo saquen. Lo que se promete es solo lo que la app hace de verdad; la garantía es la de
+ * /reembolso (el primer pago, dentro de 7 días). Dentro de Instagram Google no deja entrar: «Empiece gratis» abre el
+ * aviso para seguir en Chrome o Safari (lib/navegador.ts).
  */
 
-// lo que le pasa hoy al abogado, dicho como él lo vive
-const DOLORES: { icono: LucideIcon; texto: string }[] = [
-  { icono: Search, texto: 'Se le va la tarde entre boletines y buscadores para encontrar una sentencia que apoye su caso.' },
-  { icono: BookOpen, texto: 'Cuando por fin la encuentra, todavía le falta dar con la página exacta para poder citarla.' },
-  { icono: Scale, texto: 'Antes de citar un artículo revisa la ley otra vez, y ahora también el nuevo Código Penal.' },
-  { icono: FileText, texto: 'Cada escrito empieza en blanco, o copiando uno viejo y cambiándole los nombres.' },
-  { icono: TriangleAlert, texto: 'Y si le pregunta a un chat de IA cualquiera, le puede inventar una sentencia que no existe.' },
+// lo que hace: [en el celular, cortito (arriba ya se dijo largo), en la computadora]
+const HACE: [string, string][] = [
+  ['Jurisprudencia y leyes de RD', 'Le contesta con la jurisprudencia de la Suprema Corte y la ley dominicana que aplican.'],
+  ['La página de cada cita', 'Cada cita trae su página del Boletín Judicial: la toca y la comprueba ahí mismo.'],
+  ['El escrito, en Word', 'Le redacta el escrito con esas citas y se lo descarga en Word.'],
+  ['Prestaciones y regalía', 'Y le calcula prestaciones laborales y regalía pascual.'],
 ]
 
-// cada dolor de arriba, resuelto: [tema, antes, con Papiniano]
-const AHORA: [string, string, string][] = [
-  [
-    'Buscar la jurisprudencia',
-    'Horas entre boletines y buscadores.',
-    'Le cuenta el caso como a un colega y le contesta con la jurisprudencia de la Suprema Corte que aplica.',
-  ],
-  [
-    'Citar la página',
-    'Dar con ella a mano.',
-    'Cada cita trae su página del Boletín Judicial: la toca y se abre el PDF oficial, ahí mismo.',
-  ],
-  ['Dar con la ley', 'Revisar el texto una y otra vez.', 'Le contesta con la ley dominicana que aplica, incluido el nuevo Código Penal.'],
-  [
-    'Hacer el escrito',
-    'La hoja en blanco.',
-    'Se lo redacta con esas mismas citas y se lo descarga en Word, listo para que usted lo revise.',
-  ],
-  [
-    'Confiar en la respuesta',
-    'Una IA que puede inventar.',
-    'Responde con lo que encontró en las fuentes y le enseña de dónde lo sacó: usted lo comprueba en un toque.',
-  ],
-]
-
-const GANA: { icono: LucideIcon; titulo: string; texto: string }[] = [
-  {
-    icono: Clock,
-    titulo: 'Su tiempo, de vuelta',
-    texto: 'Las horas que se le iban buscando ahora son para sus clientes, sus audiencias o su casa.',
-  },
-  {
-    icono: ShieldCheck,
-    titulo: 'Escritos con respaldo',
-    texto: 'Cada argumento con la sentencia y la ley que lo sostienen, y la página para comprobarlo.',
-  },
-  { icono: UserCheck, titulo: 'El criterio sigue siendo suyo', texto: 'Papiniano busca, lee y redacta. Usted revisa, decide y firma.' },
-]
+// para quién es cada plan, en una línea (lo largo está en la portada)
+const PARA: Record<string, string> = {
+  Aspirante: 'Para consultar de vez en cuando.',
+  Abogado: 'Para el que litiga y redacta cada semana.',
+  Buffet: 'Para oficinas de hasta 10 abogados.',
+}
 
 /**
  * Abogados que usaron Papiniano y le dieron permiso al dueño para salir aquí (dic 2026). Cada texto tiene que ser lo que
@@ -120,20 +75,17 @@ const TESTIMONIOS: { nombre: string; texto: string }[] = [
 
 const inicial = (nombre: string) => nombre.replace(/^Lic(da)?\.\s*/, '').charAt(0)
 
-const PASOS: [string, string][] = [
-  ['Entre con su Gmail', 'Un toque y ya está dentro. Sin formularios y sin tarjeta.'],
-  ['Pregúntele por el caso que tiene hoy', 'En sus palabras: un plazo, un artículo, una sentencia que recuerda a medias.'],
-  ['Verifique y redacte', 'Toque la cita y se abre la página del PDF oficial. Pídale el escrito y descárguelo en Word.'],
+const PASOS = [
+  'Entre con su Gmail, sin tarjeta.',
+  'Pregúntele por el caso que tiene hoy.',
+  'Toque la cita para comprobarla y pídale el escrito.',
 ]
 
-// las preguntas de la portada que más pesan antes de empezar (el texto se escribe en lib/preguntas.json)
+// las dudas que más pesan antes de empezar (el texto se escribe en lib/preguntas.json)
 const PREGUNTAS_AQUI = [
-  '¿Papiniano reemplaza al abogado?',
+  '¿Qué pasa cuando termina la prueba gratis?',
   '¿Se puede equivocar?',
   '¿De dónde salen las sentencias y las leyes?',
-  '¿Qué pasa cuando termina la prueba gratis?',
-  '¿Cómo se paga y cómo cancelo?',
-  '¿Funciona en el celular?',
 ]
 
 type Prueba = typeof PRUEBA_INICIAL
@@ -143,7 +95,7 @@ const ANIO = new Date().getFullYear()
 // el mismo aire en todas las secciones: menos en el celular, donde cada píxel de alto es más página que bajar
 const SECCION = 'mx-auto max-w-[1240px] px-5 py-10 md:px-6 md:py-20'
 
-/** «Elegir plan»: se recuerda el plan y va directo a escoger su Gmail; al volver, la app lo lleva a pagarlo (App.tsx) */
+/** Elegir un plan: se recuerda el plan y va directo a escoger su Gmail; al volver, la app lo lleva a pagarlo (App.tsx) */
 function elegirPlan(plan: string, anual: boolean) {
   entrarConGoogle({ plan, ciclo: anual ? 'anual' : 'mensual' })
 }
@@ -213,74 +165,48 @@ export default function PruebaGratis() {
           </div>
         </section>
 
-        {/* el problema: lo que le pasa hoy, en una sola lista (en el celular, cinco tarjetas sueltas eran dos pantallas) */}
-        <section className={SECCION}>
-          <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
-            <div className="lg:sticky lg:top-24 lg:self-start">
-              <Encabezado antetitulo="¿LE SUENA?" titulo="Así se le va el día a muchos abogados." />
-            </div>
-            <ul className="divide-y divide-papel-borde overflow-hidden rounded-xl border border-papel-borde bg-card">
-              {DOLORES.map(({ icono: Icono, texto }) => (
-                <li key={texto} className="flex items-start gap-3.5 px-4 py-3.5 md:gap-4 md:px-5 md:py-4">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marca/10 text-marca-texto md:size-10">
-                    <Icono className="size-[18px] md:size-5" aria-hidden />
-                  </span>
-                  <span className="pt-1 text-[1rem] leading-snug md:pt-1.5 md:text-[1.05rem] md:leading-relaxed">{texto}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <p className="mt-7 max-w-[900px] border-l-4 border-marca pl-4 font-heading text-[1.35rem] leading-snug md:mt-14 md:pl-5 md:text-[1.9rem]">
-            Todo ese tiempo nadie se lo paga. Y mientras tanto, el plazo sigue corriendo.
-          </p>
-        </section>
-
-        {/* la solución: Papiniano trabajando (en el celular, primero, y en formato de teléfono) y cada dolor resuelto */}
-        <section className="border-y border-papel-borde bg-card">
-          <div className={cn(SECCION, 'space-y-6 md:space-y-9')}>
-            <Encabezado antetitulo="CON PAPINIANO" titulo="Usted pregunta. Papiniano busca, cita y redacta." />
-            <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-start lg:gap-10">
-              <div className="space-y-2.5 lg:sticky lg:top-24 lg:order-last">
-                <p className="font-bold">Así se ve por dentro:</p>
-                <div className="mx-auto max-w-[400px] lg:max-w-none">
-                  <VideoPapiniano formato="auto" />
-                </div>
-              </div>
-              <div className="space-y-3">
-                <ul className="space-y-2.5 md:space-y-3">
-                  {AHORA.map(([tema, antes, ahora]) => (
-                    <li key={tema} className="rounded-xl border border-papel-borde bg-background px-4 py-3.5 md:p-5">
-                      <p className="font-heading text-[1.12rem] font-semibold md:text-[1.2rem]">{tema}</p>
-                      <p className="mt-1.5 flex gap-2.5 text-[0.95rem] text-ink-soft">
-                        <X className="mt-1 size-4 shrink-0" aria-hidden />
-                        <span><span className="font-bold">Antes:</span> {antes}</span>
-                      </p>
-                      <p className="mt-1 flex gap-2.5 leading-snug md:leading-normal">
-                        <Check className="mt-1 size-4 shrink-0 text-marca-texto" aria-hidden />
-                        <span><span className="font-bold text-marca-texto">Ahora:</span> {ahora}</span>
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-                <p className="rounded-xl bg-marca/5 px-4 py-3.5 text-[0.98rem] leading-relaxed md:p-5 md:text-base">
-                  <strong>Y además:</strong> le calcula prestaciones laborales y regalía pascual con las fórmulas del Código de
-                  Trabajo y, en los planes Abogado y Buffet (y en la prueba), le organiza una carpeta por caso y la agenda de
-                  audiencias y plazos.
-                </p>
+        {/* Papiniano trabajando (en el celular, en formato de teléfono) y lo que hace */}
+        <section className="border-b border-papel-borde bg-card">
+          <div className={cn(SECCION, 'space-y-6 md:space-y-10')}>
+            <Encabezado antetitulo="ASÍ FUNCIONA" titulo="Usted pregunta. Papiniano busca, cita y redacta." />
+            <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-12">
+              {/* en el celular, cuatro etiquetas en dos columnas; en la computadora, la frase entera */}
+              <ul className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-4">
+                {HACE.map(([corto, largo]) => (
+                  <li
+                    key={corto}
+                    className="flex items-center gap-2 rounded-lg bg-background px-3 py-2.5 text-[0.95rem] leading-tight font-bold lg:items-start lg:gap-3 lg:bg-transparent lg:p-0 lg:text-[1.15rem] lg:leading-normal lg:font-normal"
+                  >
+                    <Check className="size-4 shrink-0 text-marca-texto lg:mt-1 lg:size-5" strokeWidth={2.5} aria-hidden />
+                    <span className="lg:hidden">{corto}</span>
+                    <span className="hidden lg:inline">{largo}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mx-auto w-full max-w-[400px] lg:max-w-none">
+                <VideoPapiniano formato="auto" />
               </div>
             </div>
           </div>
         </section>
 
-        {/* lo que dicen los colegas que ya lo usaron: justo después de ver cómo funciona */}
+        {/* lo que dicen los colegas que ya lo usaron. En el celular se pasan de lado (uno a la vista y el borde del
+            siguiente): los cuatro seguidos eran dos pantallas */}
         {TESTIMONIOS.length > 0 && (
-          <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-6 md:space-y-9')}>
+          <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-5 md:space-y-9')}>
             <Encabezado antetitulo="LO QUE DICEN LOS ABOGADOS" titulo="Colegas que ya lo usaron." />
-            <div className="grid gap-3 md:grid-cols-2 md:gap-5">
+            <div
+              role="region"
+              aria-label="Testimonios"
+              tabIndex={0}
+              className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
+            >
               {TESTIMONIOS.map((t) => (
-                <figure key={t.nombre} className="flex flex-col gap-3 rounded-2xl border border-papel-borde bg-card p-5 md:gap-4 md:p-7">
-                  <Quote className="size-6 text-marca-texto opacity-40 md:size-7" aria-hidden />
-                  <blockquote className="font-heading text-[1.08rem] leading-relaxed md:text-[1.2rem]">“{t.texto}”</blockquote>
+                <figure
+                  key={t.nombre}
+                  className="flex w-[85%] shrink-0 snap-start flex-col gap-4 rounded-2xl border border-papel-borde bg-card p-5 md:w-auto md:p-7"
+                >
+                  <blockquote className="font-heading text-[1rem] leading-relaxed md:text-[1.2rem]">“{t.texto}”</blockquote>
                   <figcaption className="mt-auto flex items-center gap-3">
                     <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-panel font-heading font-semibold text-sobre-panel md:size-10">
                       {inicial(t.nombre)}
@@ -290,81 +216,54 @@ export default function PruebaGratis() {
                 </figure>
               ))}
             </div>
+            <p aria-hidden className="text-[0.95rem] text-ink-soft md:hidden">Deslice para leer los {TESTIMONIOS.length} →</p>
           </section>
         )}
 
-        {/* lo que gana el abogado: en el celular, filas (ícono al lado), no tarjetas altas */}
-        <section className="border-y border-papel-borde bg-card">
-          <div className={cn(SECCION, 'space-y-6 md:space-y-9')}>
-            <Encabezado antetitulo="LO QUE USTED GANA" titulo="Menos horas buscando. Más tiempo para ejercer." />
-            <div className="grid gap-3 md:grid-cols-3 md:gap-5">
-              {GANA.map(({ icono: Icono, titulo, texto }) => (
-                <div key={titulo} className="flex gap-4 rounded-xl border border-papel-borde bg-background p-4 md:flex-col md:gap-3 md:p-6">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-[9px] bg-panel text-[#F1E8DA] md:size-11">
-                    <Icono className="size-5 md:size-[22px]" aria-hidden />
-                  </span>
-                  <div className="space-y-1 md:space-y-3">
-                    <h3 className="font-heading text-[1.2rem] leading-snug font-semibold md:text-[1.4rem]">{titulo}</h3>
-                    <p className="leading-relaxed text-ink-soft">{texto}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* los días gratis, paso a paso: que sepa qué va a pasar después de tocar el botón */}
-        <section className={cn(SECCION, 'space-y-6 md:space-y-9')}>
-          <Encabezado antetitulo={`SUS ${prueba.dias} DÍAS GRATIS`} titulo="Pruébelo hoy con el caso que tiene en la mesa." />
-          <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
-            {PASOS.map(([titulo, texto], i) => (
-              <li key={titulo} className="flex gap-4 rounded-xl border border-papel-borde bg-card p-4 md:p-6">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-boton font-bold text-sobre-boton md:size-10">{i + 1}</span>
-                <span className="space-y-1">
-                  <span className="block font-heading text-[1.15rem] leading-snug font-semibold md:text-[1.25rem]">{titulo}</span>
-                  <span className="block leading-relaxed text-ink-soft">{texto}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-            <BotonGoogle ancho />
-            <span className="text-[0.95rem] text-ink-soft">Con todo incluido durante la prueba.</span>
-          </div>
-        </section>
-
-        {/* los planes, para el que ya quiere pagar: elegir uno lleva a escoger su Gmail y de ahí a pagar */}
-        <Planes prueba={prueba} anual={anual} setAnual={setAnual} />
+        {/* los planes, para el que ya quiere pagar: tocar uno lleva a escoger su Gmail y de ahí a pagar */}
+        <Planes anual={anual} setAnual={setAnual} prueba={prueba} />
 
         {/* las dudas antes de empezar */}
-        <section className={cn(SECCION, 'grid gap-6 md:gap-9 lg:grid-cols-[1fr_1.6fr]')}>
+        <section className={cn(SECCION, 'grid gap-5 md:gap-9 lg:grid-cols-[1fr_1.6fr]')}>
+          <Encabezado antetitulo="ANTES DE EMPEZAR" titulo="Lo que preguntan los abogados." />
           <div className="space-y-3">
-            <Encabezado antetitulo="ANTES DE EMPEZAR" titulo="Lo que preguntan los abogados." />
-            <p className="text-ink-soft">
+            <Accordion type="single" collapsible className="rounded-2xl border border-papel-borde bg-card px-4 md:px-6">
+              {preguntas(prueba).map(([p, r]) => (
+                <AccordionItem key={p} value={p} className="border-papel-borde">
+                  <AccordionTrigger className="py-4 text-left text-[1.05rem] font-bold text-ink hover:no-underline md:py-5">{p}</AccordionTrigger>
+                  <AccordionContent className="pb-5 text-base leading-relaxed text-ink-soft">{r}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+            <p className="text-[0.95rem] text-ink-soft">
               ¿Otra duda? Escríbanos a{' '}
               <a href="mailto:soportepapiniano@gmail.com" className="font-bold break-all text-marca-texto hover:underline">soportepapiniano@gmail.com</a>.
             </p>
           </div>
-          <Accordion type="single" collapsible className="rounded-2xl border border-papel-borde bg-card px-4 md:px-6">
-            {preguntas(prueba).map(([p, r]) => (
-              <AccordionItem key={p} value={p} className="border-papel-borde">
-                <AccordionTrigger className="py-4 text-left text-[1.05rem] font-bold text-ink hover:no-underline md:py-5">{p}</AccordionTrigger>
-                <AccordionContent className="pb-5 text-base leading-relaxed text-ink-soft">{r}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
         </section>
 
-        {/* el último empujón */}
-        <section ref={cierre} className="px-3 pb-12 min-[400px]:px-5 md:px-6 md:pb-20">
-          <div className="mx-auto flex max-w-[1240px] flex-col items-start justify-between gap-6 rounded-2xl bg-boton px-5 py-9 text-sobre-boton md:flex-row md:items-center md:px-12 md:py-16">
-            <div className="space-y-2">
-              <h2 className="font-heading text-[1.75rem] leading-tight font-medium md:text-[2.4rem]">Su próximo caso, sin perder la tarde buscando.</h2>
-              <p className="text-[1.05rem] opacity-90">{prueba.dias} días gratis. Sin tarjeta. Entra con su cuenta de Gmail.</p>
-              <p className="text-[0.9rem] opacity-80"><AvisoTerminos /></p>
+        {/* el último empujón, con lo que pasa después de tocar el botón */}
+        <section ref={cierre} className="px-3 pb-10 min-[400px]:px-5 md:px-6 md:pb-20">
+          <div className="mx-auto grid max-w-[1240px] gap-6 rounded-2xl bg-boton px-5 py-8 text-sobre-boton md:grid-cols-[1.2fr_1fr] md:items-center md:gap-12 md:px-12 md:py-14">
+            <div>
+              <h2 className="font-heading text-[1.7rem] leading-tight font-medium text-balance md:text-[2.4rem]">
+                Pruébelo hoy con el caso que tiene en la mesa.
+              </h2>
+              <ol className="mt-5 space-y-3">
+                {PASOS.map((paso, i) => (
+                  <li key={paso} className="flex items-start gap-3 text-[1.02rem] leading-snug font-bold md:text-[1.1rem]">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#F1E8DA] text-[0.9rem] font-bold text-[#7A1F2B]">
+                      {i + 1}
+                    </span>
+                    <span className="pt-0.5">{paso}</span>
+                  </li>
+                ))}
+              </ol>
             </div>
-            <div className="w-full shrink-0 md:w-auto">
+            <div>
               <BotonGoogle grande dorado />
+              <p className="mt-3 font-bold">{prueba.dias} días gratis, con todo incluido. Al terminar no se le cobra.</p>
+              <p className="mt-1.5 text-[0.88rem] opacity-80"><AvisoTerminos /></p>
             </div>
           </div>
         </section>
@@ -398,13 +297,13 @@ export default function PruebaGratis() {
 
 /**
  * El botón principal: va directo a escoger su Gmail (con el canal de la visita). Dorado sobre los fondos oscuros.
- * «grande» y «ancho» ocupan todo el ancho en el celular (más fácil de tocar con el pulgar).
+ * «grande» ocupa todo el ancho en el celular (más fácil de tocar con el pulgar).
  */
-function BotonGoogle({ grande = false, dorado = false, ancho = false }: { grande?: boolean; dorado?: boolean; ancho?: boolean }) {
+function BotonGoogle({ grande = false, dorado = false }: { grande?: boolean; dorado?: boolean }) {
   const color = dorado ? 'bg-[#E2C29B] text-[#3E2C20] hover:bg-[#EBD2B0]' : 'bg-boton text-sobre-boton hover:bg-boton/90'
   const tamano = grande
     ? 'w-full px-4 py-4 text-[1rem] min-[360px]:text-[1.05rem] sm:w-auto sm:px-7 sm:text-[1.1rem]'
-    : cn('px-6 py-3.5 text-[1.05rem]', ancho && 'w-full sm:w-auto')
+    : 'px-6 py-3.5 text-[1.05rem]'
   return (
     <EmpieceGratis className={`inline-flex items-center justify-center gap-2.5 rounded-lg font-bold ${color} ${tamano}`}>
       <img src="/google_g.svg" alt="" className="size-6 shrink-0 rounded-full bg-white p-0.5" />
@@ -414,86 +313,65 @@ function BotonGoogle({ grande = false, dorado = false, ancho = false }: { grande
 }
 
 /**
- * Los planes. En el celular se ve uno a la vez (el Abogado, el más elegido, primero) y se cambia con las pestañas de
- * arriba: los tres seguidos eran casi cuatro pantallas. En la computadora, los tres lado a lado.
+ * Los planes, en tres filas cortas (en la computadora, lado a lado): el nombre, el precio, para quién es y la
+ * diferencia que más pesa (expedientes y agenda). Toda la fila se toca. Lo que incluye cada uno, en detalle, está en
+ * la portada; aquí basta para decidir.
  */
 function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; setAnual: (v: boolean) => void }) {
-  const lista = planes(prueba)
-  const [visto, setVisto] = useState(() => lista.find((p) => p.destacado)?.nombre ?? lista[0].nombre)
   return (
     <section className="bg-panel text-sobre-panel">
-      <div className={cn(SECCION, 'space-y-6 md:space-y-9')}>
-        <div className="space-y-3">
-          <Encabezado antetitulo="CUANDO TERMINE LA PRUEBA" titulo="Si le ahorra tiempo, quédese con el plan que le sirva." claro />
-          <p className="text-[1.02rem] text-[#E2C9A8] md:text-[1.05rem]">
-            Pague cada mes o cada año y cancele cuando quiera, sin permanencia. O empiece con los {prueba.dias} días gratis
-            y elija al terminar.
-          </p>
-        </div>
-        <div className="space-y-3">
-          <InterruptorCiclo anual={anual} setAnual={setAnual} />
-          <div role="group" aria-label="Ver el plan" className="grid grid-cols-3 gap-1 rounded-xl bg-[#4A3527] p-1 md:hidden">
-            {lista.map((p) => (
+      <div className={cn(SECCION, 'space-y-5 md:space-y-8')}>
+        <Encabezado antetitulo="CUANDO TERMINE LA PRUEBA" titulo="Siga con el plan que le sirva." claro />
+        <InterruptorCiclo anual={anual} setAnual={setAnual} />
+        <ul className="grid gap-3 md:grid-cols-3 md:gap-5">
+          {planes(prueba).map((p) => (
+            <li key={p.nombre}>
               <button
-                key={p.nombre}
                 type="button"
-                aria-pressed={visto === p.nombre}
-                aria-controls={`plan-${p.nombre}`}
-                onClick={() => setVisto(p.nombre)}
+                onClick={() => elegirPlan(p.nombre.toLowerCase(), anual)}
                 className={cn(
-                  'min-h-14 rounded-lg px-1 py-2 leading-tight transition-colors',
-                  visto === p.nombre ? 'bg-[#F1E8DA] text-[#7A1F2B]' : 'text-[#E2C9A8]',
+                  'flex h-full w-full flex-col gap-2 rounded-xl p-4 text-left transition-colors md:p-6',
+                  p.destacado ? 'border-2 border-[#F1E8DA] bg-[#4A3527] hover:bg-[#553D2D]' : 'border border-[#6B5442] hover:bg-white/5',
                 )}
               >
-                <span className="block font-bold">{p.nombre}</span>
-                <span className="block text-[0.85rem]">US${anual && p.anual ? `${p.anual}/año` : `${p.mensual}/mes`}</span>
+                <span className="flex w-full items-baseline justify-between gap-3">
+                  <span className="font-heading text-[1.4rem] font-medium">{p.nombre}</span>
+                  <span className="shrink-0 text-[1.3rem] font-bold">
+                    US${anual && p.anual ? p.anual : p.mensual}
+                    <span className="text-[0.9rem] font-normal text-[#E2C9A8]">{anual && p.anual ? '/año' : '/mes'}</span>
+                  </span>
+                </span>
+                {p.destacado && (
+                  <span className="self-start rounded bg-[#F1E8DA] px-2 py-0.5 text-[0.8rem] font-bold tracking-[0.1em] text-[#7A1F2B]">
+                    EL MÁS ELEGIDO
+                  </span>
+                )}
+                <span className="text-[0.98rem] leading-snug text-[#F1E8DA]">{PARA[p.nombre] ?? p.para}</span>
+                <span className="mt-auto flex w-full items-center justify-between gap-3">
+                  <span className={cn('flex items-center gap-2 text-[0.95rem] font-bold', p.tiene ? 'text-[#F1E8DA]' : 'text-[#E2C9A8]')}>
+                    {p.tiene ? <Check className="size-4 shrink-0 text-[#E2C29B]" aria-hidden /> : <X className="size-4 shrink-0" aria-hidden />}
+                    {p.tiene ? 'Con expedientes y agenda' : 'Sin expedientes ni agenda'}
+                  </span>
+                  {!p.destacado && (
+                    <span className="flex shrink-0 items-center font-bold text-[#E2C29B]">
+                      Elegir <ChevronRight className="size-5" aria-hidden />
+                    </span>
+                  )}
+                </span>
+                {p.destacado && (
+                  <span className="mt-1 flex items-center justify-between rounded-lg bg-[#7A1F2B] px-4 py-3 font-bold text-white">
+                    {p.boton}
+                    <ChevronRight className="size-5 shrink-0" aria-hidden />
+                  </span>
+                )}
               </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid gap-5 md:grid-cols-3">
-          {lista.map((p) => (
-            <div
-              key={p.nombre}
-              id={`plan-${p.nombre}`}
-              className={cn('flex-col [&>div]:flex-1', visto === p.nombre ? 'flex' : 'hidden md:flex')}
-            >
-              <TarjetaPlan
-                p={p}
-                anual={anual}
-                accion={
-                  <>
-                    <button type="button" onClick={() => elegirPlan(p.nombre.toLowerCase(), anual)} className={claseBotonPlan(p.destacado)}>
-                      {p.boton}
-                    </button>
-                    {p.destacado && (
-                      <EmpieceGratis className="-mt-1 py-1 text-center text-[0.95rem] text-[#E2C9A8] underline hover:text-white">
-                        o pruebe {prueba.dias} días gratis, sin tarjeta
-                      </EmpieceGratis>
-                    )}
-                  </>
-                }
-              />
-            </div>
+            </li>
           ))}
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-          <p className="flex gap-3 rounded-xl border border-[#6B5442] p-4 text-[0.98rem] text-[#F1E8DA] md:p-5 md:text-base">
-            <ShieldCheck className="mt-0.5 size-6 shrink-0 text-[#E2C29B]" aria-hidden />
-            <span>
-              <strong className="block text-white">Si no le sirve, le devolvemos su primer pago</strong>
-              Pídalo dentro de los 7 días siguientes, escribiéndonos.{' '}
-              <Link to="/reembolso" className="underline hover:text-white">Ver la política de reembolso</Link>.
-            </span>
-          </p>
-          <p className="flex gap-3 rounded-xl border border-[#6B5442] p-4 text-[0.98rem] text-[#F1E8DA] md:p-5 md:text-base">
-            <Ticket className="mt-0.5 size-6 shrink-0 text-[#E2C29B]" aria-hidden />
-            <span>
-              <strong className="block text-white">¿Tiene un cupón?</strong>
-              Lo escribe al momento de pagar. Pago seguro con tarjeta a través de Polar.
-            </span>
-          </p>
-        </div>
+        </ul>
+        <p className="text-[0.95rem] leading-relaxed text-[#E2C9A8]">
+          Sin permanencia: cancele cuando quiera. Si no le sirve, le devolvemos el primer pago dentro de 7 días (
+          <Link to="/reembolso" className="underline hover:text-white">ver cómo</Link>). ¿Tiene un cupón? Lo escribe al pagar.
+        </p>
       </div>
     </section>
   )
