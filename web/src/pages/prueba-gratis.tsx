@@ -22,8 +22,9 @@ import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
  * Corta a propósito (el dueño: «la landing no puede ser tan larga»): unas 7 pantallas en el celular, donde la ven casi
  * todos, dentro del navegador de Instagram.
  *   1. Arriba, el problema, la promesa y el botón (cabe en la primera pantalla aunque el aviso de cookies tape el pie).
- *   2. Lo que hace, en cuatro etiquetas, y Papiniano trabajando: primero en un monitor y después en un celular,
- *      «Y también lo puede hacer desde su celular» (lo pidió el dueño).
+ *   2. Un solo problema y su solución (lo pidió el dueño): el tiempo que se le va buscando sentencias y redactando
+ *      (hoy / con Papiniano), Papiniano trabajando (primero en un monitor y después en un celular: «Y también lo puede
+ *      hacer desde su celular») y el remate: usted se dedica a lo que de verdad importa, su cliente y su caso.
  *   3. Lo que dicen los colegas: en el celular se pasan de lado.
  *   4. Los planes, en tres filas: tocar una lleva a escoger su Gmail y de ahí a pagar.
  *   5. Tres dudas y el cierre con los 3 pasos.
@@ -32,13 +33,10 @@ import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
  * aviso para seguir en Chrome o Safari (lib/navegador.ts).
  */
 
-// lo que hace: [en el celular, cortito (arriba ya se dijo largo), en la computadora]
-const HACE: [string, string][] = [
-  ['Jurisprudencia y leyes de RD', 'Le contesta con la jurisprudencia de la Suprema Corte y la ley dominicana que aplican.'],
-  ['La página de cada cita', 'Cada cita trae su página del Boletín Judicial: la toca y la comprueba ahí mismo.'],
-  ['El escrito, en Word', 'Le redacta el escrito con esas citas y se lo descarga en Word.'],
-  ['Prestaciones y regalía', 'Y le calcula prestaciones laborales y regalía pascual.'],
-]
+// un solo problema (el tiempo que se le va buscando y redactando) y Papiniano como la solución; lo demás que hace
+// (prestaciones, regalía, expedientes) está en la portada
+const HOY = 'Horas buscando en el Boletín Judicial la sentencia que aplica, y el escrito empezado en blanco.'
+const CON_PAPINIANO = 'La sentencia en minutos, con su página para comprobarla, y el escrito listo en Word.'
 
 // para quién es cada plan, en una línea (lo largo está en la portada)
 const PARA: Record<string, string> = {
@@ -166,24 +164,21 @@ export default function PruebaGratis() {
           </div>
         </section>
 
-        {/* Papiniano trabajando: primero en el monitor de la oficina y después en el celular («también desde su
-            celular»), y lo que hace en cuatro etiquetas */}
+        {/* el problema → Papiniano lo resuelve y le ahorra el tiempo (verlo trabajar: primero en el monitor de la
+            oficina y después en el celular) → usted se dedica a lo que de verdad importa */}
         <section className="border-b border-papel-borde bg-card">
           <div className={cn(SECCION, 'space-y-6 md:space-y-10')}>
-            <Encabezado antetitulo="ASÍ FUNCIONA" titulo="Usted pregunta. Papiniano busca, cita y redacta." />
-            {/* en el celular, cuatro etiquetas en dos columnas; en la computadora, la frase entera en cuatro columnas */}
-            <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-8">
-              {HACE.map(([corto, largo]) => (
-                <li
-                  key={corto}
-                  className="flex items-center gap-2 rounded-lg bg-background px-3 py-2.5 text-[0.95rem] leading-tight font-bold lg:items-start lg:gap-3 lg:bg-transparent lg:p-0 lg:text-[1.05rem] lg:leading-normal lg:font-normal"
-                >
-                  <Check className="size-4 shrink-0 text-marca-texto lg:mt-1 lg:size-5" strokeWidth={2.5} aria-hidden />
-                  <span className="lg:hidden">{corto}</span>
-                  <span className="hidden lg:inline">{largo}</span>
-                </li>
-              ))}
-            </ul>
+            <Encabezado antetitulo="ASÍ LE AHORRA TIEMPO" titulo="Lo que hoy le toma una tarde, Papiniano lo hace en minutos." />
+            <div className="grid overflow-hidden rounded-xl border border-papel-borde text-[1rem] leading-snug md:grid-cols-2 md:text-[1.1rem]">
+              <p className="flex gap-3 bg-background px-4 py-3.5 text-ink-soft md:px-6 md:py-5">
+                <X className="mt-0.5 size-5 shrink-0" strokeWidth={2.5} aria-hidden />
+                <span><b className="text-ink">Hoy:</b> {HOY}</span>
+              </p>
+              <p className="flex gap-3 border-t border-papel-borde bg-marca/10 px-4 py-3.5 md:border-t-0 md:border-l md:px-6 md:py-5">
+                <Check className="mt-0.5 size-5 shrink-0 text-marca-texto" strokeWidth={2.5} aria-hidden />
+                <span><b>Con Papiniano:</b> {CON_PAPINIANO}</span>
+              </p>
+            </div>
             <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-end md:gap-10">
               <Monitor />
               <div className="space-y-3">
@@ -194,6 +189,9 @@ export default function PruebaGratis() {
                 <Telefono />
               </div>
             </div>
+            <p className="mx-auto max-w-[38rem] pt-2 text-center font-heading text-[1.4rem] leading-snug font-medium text-balance md:text-[2rem]">
+              Y usted se dedica a lo que de verdad importa: <span className="text-marca-texto">su cliente y su caso.</span>
+            </p>
           </div>
         </section>
 
