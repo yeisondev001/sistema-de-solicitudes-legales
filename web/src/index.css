@@ -288,8 +288,11 @@
   @keyframes demo-puntero { from { opacity: 0; transform: translate(18px, 18px); } }
   @keyframes demo-panel { from { opacity: 0; transform: translateX(48px); } }
   @keyframes demo-resalte { from { background: #f6e3b4; } to { background: #F7EDE6; } }
+  /* la flecha del aviso para abrir en el navegador (components/aviso-navegador.tsx): señala el menú de la app */
+  .aviso-flecha { animation: aviso-flecha 1.1s ease-in-out infinite; }
+  @keyframes aviso-flecha { 50% { transform: translateY(-6px); } }
   @media (prefers-reduced-motion: reduce) {
-    .demo-aparece, .demo-pagina, .demo-cursor, .demo-puntero, .demo-panel { animation: none; }
+    .demo-aparece, .demo-pagina, .demo-cursor, .demo-puntero, .demo-panel, .aviso-flecha { animation: none; }
     .demo-resalte { animation: none; background: #F7EDE6; }
   }
 }

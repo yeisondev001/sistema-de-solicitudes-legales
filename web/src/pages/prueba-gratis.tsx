@@ -20,12 +20,13 @@ import { claseBotonPlan, InterruptorCiclo, TarjetaPlan } from '@/components/tarj
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { VideoPapiniano } from '@/components/video-papiniano'
 import { api } from '@/lib/api'
-import { urlGoogle } from '@/lib/canal'
 import { abrirAvisoCookies, decision } from '@/lib/medicion'
+import { entrarConGoogle } from '@/lib/navegador'
 import PREGUNTAS from '@/lib/preguntas.json'
 import { NOMBRE_APP } from '@/lib/tema'
 import type { Entrada } from '@/lib/tipos'
 import { useTitulo } from '@/lib/titulo'
+import { cn } from '@/lib/utils'
 import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
 
 /**
@@ -34,6 +35,12 @@ import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
  * buscando sentencias, leyes y haciendo escritos) y de cómo Papiniano se lo resuelve. Sin menú ni pie con enlaces: todo
  * lleva a «Empiece gratis» (directo a escoger su Gmail) o a pagar un plan. Lo que se promete es solo lo que la app hace
  * de verdad (ver la portada, pages/inicio.tsx); la garantía es la de /reembolso (el primer pago, dentro de 7 días).
+ *
+ * Casi todos la ven en el celular, dentro del navegador de Instagram: se escribe primero para el celular.
+ * - Arriba, el botón cabe en la primera pantalla aunque el aviso de cookies tape el pie (todos llegan con él abierto).
+ * - La página es corta: los dolores en una lista, la demostración en formato de teléfono (lib VideoPapiniano «auto»),
+ *   los testimonios temprano y los planes de uno en uno (se cambia con las pestañas).
+ * - Ahí Google no deja entrar: «Empiece gratis» abre el aviso para seguir en Chrome o Safari (lib/navegador.ts).
  */
 
 // lo que le pasa hoy al abogado, dicho como él lo vive
@@ -87,6 +94,7 @@ const GANA: { icono: LucideIcon; titulo: string; texto: string }[] = [
 /**
  * Abogados que usaron Papiniano y le dieron permiso al dueño para salir aquí (dic 2026). Cada texto tiene que ser lo que
  * esa persona de verdad opina, aprobado por ella: si pide cambiar algo, se cambia aquí; si retira el permiso, se quita.
+ * Sin testimonios, la sección y el enlace de arriba no salen.
  */
 const TESTIMONIOS: { nombre: string; texto: string }[] = [
   {
@@ -110,6 +118,8 @@ const TESTIMONIOS: { nombre: string; texto: string }[] = [
   },
 ]
 
+const inicial = (nombre: string) => nombre.replace(/^Lic(da)?\.\s*/, '').charAt(0)
+
 const PASOS: [string, string][] = [
   ['Entre con su Gmail', 'Un toque y ya está dentro. Sin formularios y sin tarjeta.'],
   ['Pregúntele por el caso que tiene hoy', 'En sus palabras: un plazo, un artículo, una sentencia que recuerda a medias.'],
@@ -130,14 +140,12 @@ type Prueba = typeof PRUEBA_INICIAL
 
 const ANIO = new Date().getFullYear()
 
+// el mismo aire en todas las secciones: menos en el celular, donde cada píxel de alto es más página que bajar
+const SECCION = 'mx-auto max-w-[1240px] px-5 py-10 md:px-6 md:py-20'
+
 /** «Elegir plan»: se recuerda el plan y va directo a escoger su Gmail; al volver, la app lo lleva a pagarlo (App.tsx) */
 function elegirPlan(plan: string, anual: boolean) {
-  try {
-    sessionStorage.setItem('plan_elegido', JSON.stringify({ plan, ciclo: anual ? 'anual' : 'mensual' }))
-  } catch {
-    // sin almacenamiento: entra igual y elige el plan en «Mi plan»
-  }
-  window.location.href = urlGoogle()
+  entrarConGoogle({ plan, ciclo: anual ? 'anual' : 'mensual' })
 }
 
 export default function PruebaGratis() {
@@ -160,135 +168,167 @@ export default function PruebaGratis() {
       <CabeceraPublica conMenu={false} />
 
       <main>
-        {/* arriba: el problema del abogado y la solución en una frase, con el botón a la vista sin bajar */}
+        {/* arriba: el problema del abogado y la solución en una frase. En el celular el botón queda en la primera
+            pantalla, por encima del aviso de cookies (que sale abajo al llegar) */}
         <section className="bg-panel text-sobre-panel">
-          <div className="mx-auto max-w-[920px] px-5 pt-8 pb-12 md:px-6 md:pt-20 md:pb-20 md:text-center">
+          <div className="mx-auto max-w-[920px] px-5 pt-6 pb-9 md:px-6 md:pt-20 md:pb-20 md:text-center">
             <p className="text-[0.8rem] font-bold tracking-[0.14em] text-[#E2C29B] md:text-sm">PARA ABOGADOS DOMINICANOS</p>
-            <h1 className="mt-3 font-heading text-[2.1rem] leading-[1.08] font-medium tracking-tight text-white md:mt-5 md:text-[3.6rem]">
+            <h1 className="mt-2.5 font-heading text-[1.85rem] leading-[1.1] font-medium tracking-tight text-balance text-white min-[400px]:text-[2rem] md:mt-5 md:text-[3.6rem]">
               Deje de perder la tarde buscando sentencias y armando escritos.
             </h1>
-            <p className="mt-4 text-[1.05rem] leading-relaxed text-[#F1E8DA] md:mx-auto md:mt-6 md:max-w-[42rem] md:text-lg">
-              Cuéntele el caso a Papiniano. Él le busca la jurisprudencia y la ley dominicana que aplican, le enseña la página
-              exacta de cada cita y le redacta el escrito en Word. Usted revisa y firma.
+            <p className="mt-3 text-[1.02rem] leading-normal text-[#F1E8DA] md:mx-auto md:mt-6 md:max-w-[42rem] md:text-lg md:leading-relaxed">
+              Cuéntele el caso a Papiniano: le busca la jurisprudencia y la ley dominicana que aplican, le enseña la página
+              exacta de cada cita y le redacta el escrito en Word.
             </p>
-            <div ref={botonPrincipal} className="mt-6 space-y-2.5 md:mt-8">
+            <div ref={botonPrincipal} className="mt-5 md:mt-8">
               <BotonGoogle grande dorado />
-              <p className="text-[0.95rem] font-bold text-white">{prueba.dias} días gratis · Sin tarjeta · Al terminar no se le cobra nada</p>
-              <p className="text-[0.85rem] text-[#E2C9A8]"><AvisoTerminos /></p>
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[0.95rem] font-bold text-white md:justify-center">
+                {[`${prueba.dias} días gratis`, 'Sin tarjeta', 'Al terminar no se le cobra'].map((x) => (
+                  <li key={x} className="flex items-center gap-1.5">
+                    <Check className="size-4 shrink-0 text-[#E2C29B]" strokeWidth={3} aria-hidden />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2.5 text-[0.85rem] text-[#E2C9A8]"><AvisoTerminos /></p>
             </div>
+            {/* prueba social pegada al botón: lleva a lo que dicen los colegas */}
+            {TESTIMONIOS.length > 0 && (
+              <a href="#testimonios" className="group mt-6 flex items-center gap-3 md:justify-center">
+                <span className="flex -space-x-2" aria-hidden>
+                  {TESTIMONIOS.map((t) => (
+                    <span
+                      key={t.nombre}
+                      className="flex size-8 items-center justify-center rounded-full bg-[#F1E8DA] font-heading text-[0.95rem] font-semibold text-panel ring-2 ring-panel"
+                    >
+                      {inicial(t.nombre)}
+                    </span>
+                  ))}
+                </span>
+                <span className="text-[0.95rem] text-[#F1E8DA] underline decoration-[#E2C29B]/60 underline-offset-4 group-hover:text-white">
+                  Lea lo que dicen {TESTIMONIOS.length} colegas que ya lo usaron
+                </span>
+              </a>
+            )}
           </div>
         </section>
 
-        {/* el problema: lo que le pasa hoy */}
-        <section className="mx-auto max-w-[1240px] px-5 py-14 md:px-6 md:py-20">
-          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+        {/* el problema: lo que le pasa hoy, en una sola lista (en el celular, cinco tarjetas sueltas eran dos pantallas) */}
+        <section className={SECCION}>
+          <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
             <div className="lg:sticky lg:top-24 lg:self-start">
               <Encabezado antetitulo="¿LE SUENA?" titulo="Así se le va el día a muchos abogados." />
             </div>
-            <ul className="space-y-3">
+            <ul className="divide-y divide-papel-borde overflow-hidden rounded-xl border border-papel-borde bg-card">
               {DOLORES.map(({ icono: Icono, texto }) => (
-                <li key={texto} className="flex items-start gap-4 rounded-xl border border-papel-borde bg-card p-5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-marca/10 text-marca-texto">
-                    <Icono className="size-5" aria-hidden />
+                <li key={texto} className="flex items-start gap-3.5 px-4 py-3.5 md:gap-4 md:px-5 md:py-4">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marca/10 text-marca-texto md:size-10">
+                    <Icono className="size-[18px] md:size-5" aria-hidden />
                   </span>
-                  <span className="pt-1.5 text-[1.05rem] leading-relaxed">{texto}</span>
+                  <span className="pt-1 text-[1rem] leading-snug md:pt-1.5 md:text-[1.05rem] md:leading-relaxed">{texto}</span>
                 </li>
               ))}
             </ul>
           </div>
-          <p className="mt-10 max-w-[900px] border-l-4 border-marca pl-5 font-heading text-[1.5rem] leading-snug md:mt-14 md:text-[1.9rem]">
+          <p className="mt-7 max-w-[900px] border-l-4 border-marca pl-4 font-heading text-[1.35rem] leading-snug md:mt-14 md:pl-5 md:text-[1.9rem]">
             Todo ese tiempo nadie se lo paga. Y mientras tanto, el plazo sigue corriendo.
           </p>
         </section>
 
-        {/* la solución: cada dolor de arriba, resuelto, y Papiniano trabajando al lado */}
+        {/* la solución: Papiniano trabajando (en el celular, primero, y en formato de teléfono) y cada dolor resuelto */}
         <section className="border-y border-papel-borde bg-card">
-          <div className="mx-auto max-w-[1240px] space-y-9 px-5 py-14 md:px-6 md:py-20">
+          <div className={cn(SECCION, 'space-y-6 md:space-y-9')}>
             <Encabezado antetitulo="CON PAPINIANO" titulo="Usted pregunta. Papiniano busca, cita y redacta." />
-            <div className="grid gap-9 lg:grid-cols-[1fr_1fr] lg:items-start lg:gap-10">
+            <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-start lg:gap-10">
+              <div className="space-y-2.5 lg:sticky lg:top-24 lg:order-last">
+                <p className="font-bold">Así se ve por dentro:</p>
+                <div className="mx-auto max-w-[400px] lg:max-w-none">
+                  <VideoPapiniano formato="auto" />
+                </div>
+              </div>
               <div className="space-y-3">
-                <ul className="space-y-3">
+                <ul className="space-y-2.5 md:space-y-3">
                   {AHORA.map(([tema, antes, ahora]) => (
-                    <li key={tema} className="rounded-xl border border-papel-borde bg-background p-5">
-                      <p className="font-heading text-[1.2rem] font-semibold">{tema}</p>
-                      <p className="mt-2 flex gap-2.5 text-[0.95rem] text-ink-soft">
+                    <li key={tema} className="rounded-xl border border-papel-borde bg-background px-4 py-3.5 md:p-5">
+                      <p className="font-heading text-[1.12rem] font-semibold md:text-[1.2rem]">{tema}</p>
+                      <p className="mt-1.5 flex gap-2.5 text-[0.95rem] text-ink-soft">
                         <X className="mt-1 size-4 shrink-0" aria-hidden />
                         <span><span className="font-bold">Antes:</span> {antes}</span>
                       </p>
-                      <p className="mt-1.5 flex gap-2.5">
+                      <p className="mt-1 flex gap-2.5 leading-snug md:leading-normal">
                         <Check className="mt-1 size-4 shrink-0 text-marca-texto" aria-hidden />
                         <span><span className="font-bold text-marca-texto">Ahora:</span> {ahora}</span>
                       </p>
                     </li>
                   ))}
                 </ul>
-                <p className="rounded-xl bg-marca/5 p-5 leading-relaxed">
+                <p className="rounded-xl bg-marca/5 px-4 py-3.5 text-[0.98rem] leading-relaxed md:p-5 md:text-base">
                   <strong>Y además:</strong> le calcula prestaciones laborales y regalía pascual con las fórmulas del Código de
                   Trabajo y, en los planes Abogado y Buffet (y en la prueba), le organiza una carpeta por caso y la agenda de
                   audiencias y plazos.
                 </p>
               </div>
-              <div className="space-y-3 lg:sticky lg:top-24">
-                <p className="font-bold">Así se ve por dentro:</p>
-                <VideoPapiniano />
-              </div>
             </div>
           </div>
         </section>
 
-        {/* lo que gana el abogado */}
-        <section className="mx-auto max-w-[1240px] space-y-9 px-5 py-14 md:px-6 md:py-20">
-          <Encabezado antetitulo="LO QUE USTED GANA" titulo="Menos horas buscando. Más tiempo para ejercer." />
-          <div className="grid gap-5 md:grid-cols-3">
-            {GANA.map(({ icono: Icono, titulo, texto }) => (
-              <div key={titulo} className="flex flex-col gap-3 rounded-xl border border-papel-borde bg-card p-6">
-                <span className="flex size-11 items-center justify-center rounded-[9px] bg-panel text-[#F1E8DA]">
-                  <Icono className="size-[22px]" aria-hidden />
-                </span>
-                <h3 className="font-heading text-[1.4rem] font-semibold">{titulo}</h3>
-                <p className="leading-relaxed text-ink-soft">{texto}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* lo que dicen los colegas que ya lo usaron */}
-        <section className="border-y border-papel-borde bg-card">
-          <div className="mx-auto max-w-[1240px] space-y-9 px-5 py-14 md:px-6 md:py-20">
+        {/* lo que dicen los colegas que ya lo usaron: justo después de ver cómo funciona */}
+        {TESTIMONIOS.length > 0 && (
+          <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-6 md:space-y-9')}>
             <Encabezado antetitulo="LO QUE DICEN LOS ABOGADOS" titulo="Colegas que ya lo usaron." />
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2 md:gap-5">
               {TESTIMONIOS.map((t) => (
-                <figure key={t.nombre} className="flex flex-col gap-4 rounded-2xl border border-papel-borde bg-background p-6 md:p-7">
-                  <Quote className="size-7 text-marca-texto opacity-40" aria-hidden />
-                  <blockquote className="font-heading text-[1.15rem] leading-relaxed md:text-[1.2rem]">“{t.texto}”</blockquote>
-                  <figcaption className="mt-auto flex items-center gap-3 pt-1">
-                    <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-panel font-heading font-semibold text-sobre-panel">
-                      {t.nombre.replace(/^Lic(da)?\.\s*/, '').charAt(0)}
+                <figure key={t.nombre} className="flex flex-col gap-3 rounded-2xl border border-papel-borde bg-card p-5 md:gap-4 md:p-7">
+                  <Quote className="size-6 text-marca-texto opacity-40 md:size-7" aria-hidden />
+                  <blockquote className="font-heading text-[1.08rem] leading-relaxed md:text-[1.2rem]">“{t.texto}”</blockquote>
+                  <figcaption className="mt-auto flex items-center gap-3">
+                    <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-panel font-heading font-semibold text-sobre-panel md:size-10">
+                      {inicial(t.nombre)}
                     </span>
                     <span className="font-bold">{t.nombre}</span>
                   </figcaption>
                 </figure>
               ))}
             </div>
+          </section>
+        )}
+
+        {/* lo que gana el abogado: en el celular, filas (ícono al lado), no tarjetas altas */}
+        <section className="border-y border-papel-borde bg-card">
+          <div className={cn(SECCION, 'space-y-6 md:space-y-9')}>
+            <Encabezado antetitulo="LO QUE USTED GANA" titulo="Menos horas buscando. Más tiempo para ejercer." />
+            <div className="grid gap-3 md:grid-cols-3 md:gap-5">
+              {GANA.map(({ icono: Icono, titulo, texto }) => (
+                <div key={titulo} className="flex gap-4 rounded-xl border border-papel-borde bg-background p-4 md:flex-col md:gap-3 md:p-6">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-[9px] bg-panel text-[#F1E8DA] md:size-11">
+                    <Icono className="size-5 md:size-[22px]" aria-hidden />
+                  </span>
+                  <div className="space-y-1 md:space-y-3">
+                    <h3 className="font-heading text-[1.2rem] leading-snug font-semibold md:text-[1.4rem]">{titulo}</h3>
+                    <p className="leading-relaxed text-ink-soft">{texto}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* los 5 días, paso a paso: que sepa qué va a pasar después de tocar el botón */}
-        <section className="mx-auto max-w-[1240px] space-y-9 px-5 py-14 md:px-6 md:py-20">
+        {/* los días gratis, paso a paso: que sepa qué va a pasar después de tocar el botón */}
+        <section className={cn(SECCION, 'space-y-6 md:space-y-9')}>
           <Encabezado antetitulo={`SUS ${prueba.dias} DÍAS GRATIS`} titulo="Pruébelo hoy con el caso que tiene en la mesa." />
-          <ol className="grid gap-5 md:grid-cols-3">
+          <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
             {PASOS.map(([titulo, texto], i) => (
-              <li key={titulo} className="flex gap-4 rounded-xl border border-papel-borde bg-card p-6">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-boton font-bold text-sobre-boton">{i + 1}</span>
+              <li key={titulo} className="flex gap-4 rounded-xl border border-papel-borde bg-card p-4 md:p-6">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-boton font-bold text-sobre-boton md:size-10">{i + 1}</span>
                 <span className="space-y-1">
-                  <span className="block font-heading text-[1.25rem] font-semibold">{titulo}</span>
+                  <span className="block font-heading text-[1.15rem] leading-snug font-semibold md:text-[1.25rem]">{titulo}</span>
                   <span className="block leading-relaxed text-ink-soft">{texto}</span>
                 </span>
               </li>
             ))}
           </ol>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <BotonGoogle />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+            <BotonGoogle ancho />
             <span className="text-[0.95rem] text-ink-soft">Con todo incluido durante la prueba.</span>
           </div>
         </section>
@@ -297,18 +337,18 @@ export default function PruebaGratis() {
         <Planes prueba={prueba} anual={anual} setAnual={setAnual} />
 
         {/* las dudas antes de empezar */}
-        <section className="mx-auto grid max-w-[1240px] gap-9 px-5 py-14 md:px-6 md:py-20 lg:grid-cols-[1fr_1.6fr]">
+        <section className={cn(SECCION, 'grid gap-6 md:gap-9 lg:grid-cols-[1fr_1.6fr]')}>
           <div className="space-y-3">
             <Encabezado antetitulo="ANTES DE EMPEZAR" titulo="Lo que preguntan los abogados." />
             <p className="text-ink-soft">
               ¿Otra duda? Escríbanos a{' '}
-              <a href="mailto:soportepapiniano@gmail.com" className="font-bold text-marca-texto hover:underline">soportepapiniano@gmail.com</a>.
+              <a href="mailto:soportepapiniano@gmail.com" className="font-bold break-all text-marca-texto hover:underline">soportepapiniano@gmail.com</a>.
             </p>
           </div>
-          <Accordion type="single" collapsible className="rounded-2xl border border-papel-borde bg-card px-5 md:px-6">
+          <Accordion type="single" collapsible className="rounded-2xl border border-papel-borde bg-card px-4 md:px-6">
             {preguntas(prueba).map(([p, r]) => (
               <AccordionItem key={p} value={p} className="border-papel-borde">
-                <AccordionTrigger className="py-5 text-left text-[1.05rem] font-bold text-ink hover:no-underline">{p}</AccordionTrigger>
+                <AccordionTrigger className="py-4 text-left text-[1.05rem] font-bold text-ink hover:no-underline md:py-5">{p}</AccordionTrigger>
                 <AccordionContent className="pb-5 text-base leading-relaxed text-ink-soft">{r}</AccordionContent>
               </AccordionItem>
             ))}
@@ -316,10 +356,10 @@ export default function PruebaGratis() {
         </section>
 
         {/* el último empujón */}
-        <section ref={cierre} className="px-5 pb-16 md:px-6 md:pb-20">
-          <div className="mx-auto flex max-w-[1240px] flex-col items-start justify-between gap-6 rounded-2xl bg-boton px-7 py-12 text-sobre-boton md:flex-row md:items-center md:px-12 md:py-16">
+        <section ref={cierre} className="px-3 pb-12 min-[400px]:px-5 md:px-6 md:pb-20">
+          <div className="mx-auto flex max-w-[1240px] flex-col items-start justify-between gap-6 rounded-2xl bg-boton px-5 py-9 text-sobre-boton md:flex-row md:items-center md:px-12 md:py-16">
             <div className="space-y-2">
-              <h2 className="font-heading text-[2rem] leading-tight font-medium md:text-[2.4rem]">Su próximo caso, sin perder la tarde buscando.</h2>
+              <h2 className="font-heading text-[1.75rem] leading-tight font-medium md:text-[2.4rem]">Su próximo caso, sin perder la tarde buscando.</h2>
               <p className="text-[1.05rem] opacity-90">{prueba.dias} días gratis. Sin tarjeta. Entra con su cuenta de Gmail.</p>
               <p className="text-[0.9rem] opacity-80"><AvisoTerminos /></p>
             </div>
@@ -330,7 +370,7 @@ export default function PruebaGratis() {
         </section>
       </main>
 
-      {/* el pie, corto: sin enlaces que lo saquen de aquí, solo lo legal */}
+      {/* el pie, corto: sin enlaces que lo saquen de aquí, solo lo legal (abajo, espacio para la barra fija del celular) */}
       <footer className="border-t border-papel-borde bg-card pb-24 md:pb-0">
         <p className="mx-auto flex max-w-[1240px] flex-wrap gap-x-4 gap-y-2 px-5 py-6 text-[0.88rem] text-ink-soft md:px-6">
           <span>© {ANIO} {NOMBRE_APP} · Hecho en República Dominicana</span>
@@ -356,36 +396,68 @@ export default function PruebaGratis() {
   )
 }
 
-/** El botón principal: va directo a escoger su Gmail (con el canal de la visita). Dorado sobre los fondos oscuros. */
-function BotonGoogle({ grande = false, dorado = false }: { grande?: boolean; dorado?: boolean }) {
+/**
+ * El botón principal: va directo a escoger su Gmail (con el canal de la visita). Dorado sobre los fondos oscuros.
+ * «grande» y «ancho» ocupan todo el ancho en el celular (más fácil de tocar con el pulgar).
+ */
+function BotonGoogle({ grande = false, dorado = false, ancho = false }: { grande?: boolean; dorado?: boolean; ancho?: boolean }) {
   const color = dorado ? 'bg-[#E2C29B] text-[#3E2C20] hover:bg-[#EBD2B0]' : 'bg-boton text-sobre-boton hover:bg-boton/90'
   const tamano = grande
-    ? 'w-full px-4 py-4 text-[1.05rem] whitespace-nowrap sm:w-auto sm:px-7 sm:text-[1.1rem]'
-    : 'px-6 py-3.5 text-[1.05rem]'
+    ? 'w-full px-4 py-4 text-[1rem] min-[360px]:text-[1.05rem] sm:w-auto sm:px-7 sm:text-[1.1rem]'
+    : cn('px-6 py-3.5 text-[1.05rem]', ancho && 'w-full sm:w-auto')
   return (
-    <EmpieceGratis className={`inline-flex items-center justify-center gap-3 rounded-lg font-bold ${color} ${tamano}`}>
-      <img src="/google_g.svg" alt="" className="size-6 rounded-full bg-white p-0.5" />
+    <EmpieceGratis className={`inline-flex items-center justify-center gap-2.5 rounded-lg font-bold ${color} ${tamano}`}>
+      <img src="/google_g.svg" alt="" className="size-6 shrink-0 rounded-full bg-white p-0.5" />
       Empiece gratis con su Gmail
     </EmpieceGratis>
   )
 }
 
+/**
+ * Los planes. En el celular se ve uno a la vez (el Abogado, el más elegido, primero) y se cambia con las pestañas de
+ * arriba: los tres seguidos eran casi cuatro pantallas. En la computadora, los tres lado a lado.
+ */
 function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; setAnual: (v: boolean) => void }) {
+  const lista = planes(prueba)
+  const [visto, setVisto] = useState(() => lista.find((p) => p.destacado)?.nombre ?? lista[0].nombre)
   return (
     <section className="bg-panel text-sobre-panel">
-      <div className="mx-auto max-w-[1240px] space-y-9 px-5 py-14 md:px-6 md:py-20">
+      <div className={cn(SECCION, 'space-y-6 md:space-y-9')}>
         <div className="space-y-3">
           <Encabezado antetitulo="CUANDO TERMINE LA PRUEBA" titulo="Si le ahorra tiempo, quédese con el plan que le sirva." claro />
-          <p className="text-[1.05rem] text-[#E2C9A8]">
+          <p className="text-[1.02rem] text-[#E2C9A8] md:text-[1.05rem]">
             Pague cada mes o cada año y cancele cuando quiera, sin permanencia. O empiece con los {prueba.dias} días gratis
             y elija al terminar.
           </p>
         </div>
-        <InterruptorCiclo anual={anual} setAnual={setAnual} />
+        <div className="space-y-3">
+          <InterruptorCiclo anual={anual} setAnual={setAnual} />
+          <div role="group" aria-label="Ver el plan" className="grid grid-cols-3 gap-1 rounded-xl bg-[#4A3527] p-1 md:hidden">
+            {lista.map((p) => (
+              <button
+                key={p.nombre}
+                type="button"
+                aria-pressed={visto === p.nombre}
+                aria-controls={`plan-${p.nombre}`}
+                onClick={() => setVisto(p.nombre)}
+                className={cn(
+                  'min-h-14 rounded-lg px-1 py-2 leading-tight transition-colors',
+                  visto === p.nombre ? 'bg-[#F1E8DA] text-[#7A1F2B]' : 'text-[#E2C9A8]',
+                )}
+              >
+                <span className="block font-bold">{p.nombre}</span>
+                <span className="block text-[0.85rem]">US${anual && p.anual ? `${p.anual}/año` : `${p.mensual}/mes`}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid gap-5 md:grid-cols-3">
-          {planes(prueba).map((p) => (
-            // en el celular el plan Abogado (el más elegido) va primero; en la computadora, en el medio
-            <div key={p.nombre} className={`flex flex-col [&>div]:flex-1 ${p.destacado ? 'order-first md:order-none' : ''}`}>
+          {lista.map((p) => (
+            <div
+              key={p.nombre}
+              id={`plan-${p.nombre}`}
+              className={cn('flex-col [&>div]:flex-1', visto === p.nombre ? 'flex' : 'hidden md:flex')}
+            >
               <TarjetaPlan
                 p={p}
                 anual={anual}
@@ -395,7 +467,7 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
                       {p.boton}
                     </button>
                     {p.destacado && (
-                      <EmpieceGratis className="-mt-1 text-center text-[0.92rem] text-[#E2C9A8] underline hover:text-white">
+                      <EmpieceGratis className="-mt-1 py-1 text-center text-[0.95rem] text-[#E2C9A8] underline hover:text-white">
                         o pruebe {prueba.dias} días gratis, sin tarjeta
                       </EmpieceGratis>
                     )}
@@ -405,8 +477,8 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
             </div>
           ))}
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <p className="flex gap-3 rounded-xl border border-[#6B5442] p-5 text-[#F1E8DA]">
+        <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+          <p className="flex gap-3 rounded-xl border border-[#6B5442] p-4 text-[0.98rem] text-[#F1E8DA] md:p-5 md:text-base">
             <ShieldCheck className="mt-0.5 size-6 shrink-0 text-[#E2C29B]" aria-hidden />
             <span>
               <strong className="block text-white">Si no le sirve, le devolvemos su primer pago</strong>
@@ -414,7 +486,7 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
               <Link to="/reembolso" className="underline hover:text-white">Ver la política de reembolso</Link>.
             </span>
           </p>
-          <p className="flex gap-3 rounded-xl border border-[#6B5442] p-5 text-[#F1E8DA]">
+          <p className="flex gap-3 rounded-xl border border-[#6B5442] p-4 text-[0.98rem] text-[#F1E8DA] md:p-5 md:text-base">
             <Ticket className="mt-0.5 size-6 shrink-0 text-[#E2C29B]" aria-hidden />
             <span>
               <strong className="block text-white">¿Tiene un cupón?</strong>
@@ -429,9 +501,9 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
 
 function Encabezado({ antetitulo, titulo, claro = false }: { antetitulo: string; titulo: string; claro?: boolean }) {
   return (
-    <div className="max-w-[760px] space-y-2.5">
+    <div className="max-w-[760px] space-y-2">
       <Antetitulo claro={claro}>{antetitulo}</Antetitulo>
-      <h2 className="font-heading text-[1.9rem] leading-tight font-medium md:text-[2.5rem]">{titulo}</h2>
+      <h2 className="font-heading text-[1.7rem] leading-tight font-medium text-balance md:text-[2.5rem]">{titulo}</h2>
     </div>
   )
 }

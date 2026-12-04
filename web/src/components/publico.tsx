@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Logo } from '@/components/logo'
 import { urlGoogle } from '@/lib/canal'
 import { abrirAvisoCookies } from '@/lib/medicion'
+import { entrarConGoogle } from '@/lib/navegador'
 import { NOMBRE_APP } from '@/lib/tema'
 
 /**
@@ -10,7 +11,8 @@ import { NOMBRE_APP } from '@/lib/tema'
  */
 export function EmpieceGratis({ className, children = 'Empiece gratis' }: { className: string; children?: React.ReactNode }) {
   return (
-    <a href={urlGoogle()} className={className}>
+    // en el navegador de Instagram o Facebook, Google no deja entrar: abre el aviso para seguir en Chrome o Safari
+    <a href={urlGoogle()} className={className} onClick={(e) => entrarConGoogle() && e.preventDefault()}>
       {children}
     </a>
   )

@@ -32,6 +32,9 @@ export function anotarCanal() {
   try {
     if (sessionStorage.getItem(CLAVE)) return
     const p = new URLSearchParams(location.search)
+    // viene del navegador de Instagram o Facebook (lib/navegador.ts), que lo pasa ya anotado: «ig · tier-list»
+    const pasado = (p.get('canal') || '').toLowerCase().replace(/[^a-z0-9_· -]/g, '').slice(0, 60).trim()
+    if (pasado) return sessionStorage.setItem(CLAVE, pasado)
     let fuente = limpio(p.get('utm_source') || '')
     const campana = limpio(p.get('utm_campaign') || '')
     if (!fuente && document.referrer) {
