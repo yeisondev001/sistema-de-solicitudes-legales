@@ -5,8 +5,8 @@ import { AVISO_COOKIES, cargarClarity, decision, detenerClarity, guardarDecision
 import { cargarPixel, detenerPixel, vistaPagina } from '@/lib/pixel'
 
 /**
- * El aviso de cookies de las páginas públicas (solo sin sesión, ver lib/medicion.ts). Las dos respuestas pesan lo
- * mismo: aceptar no es más fácil que decir que no. Al salir (la persona entró a su cuenta), Clarity se detiene.
+ * El aviso de cookies de las páginas públicas (solo sin sesión, ver lib/medicion.ts). Las dos respuestas son un solo
+ * clic, del mismo tamaño y sin nada marcado de antemano (Ley 172-13: el permiso tiene que ser libre). Al salir (la persona entró a su cuenta), Clarity se detiene.
  */
 export function AvisoCookies() {
   const [abierto, setAbierto] = useState(() => decision() === null)
@@ -37,24 +37,29 @@ export function AvisoCookies() {
   }
 
   return (
-    // corto a propósito: los detalles (Clarity, qué se tapa, que no se usa en la app) están en «Más información»
+    // una franja ancha y bien visible, con el beneficio dicho claro. Los detalles (Clarity, Meta, qué se tapa, que no
+    // se usa dentro de la cuenta) están en «Más información». Aceptar y No tienen el mismo tamaño y los dos son un solo clic.
     <section
+      role="dialog"
       aria-label="Aviso de cookies"
-      className="fixed inset-x-3 bottom-3 z-50 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-papel-borde bg-card px-4 py-3 shadow-lg sm:right-auto sm:left-5 sm:max-w-md"
+      className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-[var(--t-accent)] bg-card px-4 py-4 shadow-[0_-8px_30px_rgba(0,0,0,0.18)] sm:px-6"
     >
-      <p className="min-w-0 flex-1 basis-56 text-[0.92rem] text-ink">
-        Usamos cookies para mejorar esta página y medir nuestros anuncios.{' '}
-        <Link to="/privacidad" className="text-marca-texto underline underline-offset-2">
-          Más información
-        </Link>
-      </p>
-      <div className="flex gap-2">
-        <Button variant="outline" className="h-10 border-regla px-4 text-ink" onClick={() => responder('si')}>
-          Aceptar
-        </Button>
-        <Button variant="outline" className="h-10 border-regla px-4 text-ink" onClick={() => responder('no')}>
-          No
-        </Button>
+      <div className="mx-auto flex max-w-5xl flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+        <p className="min-w-0 flex-1 text-[1rem] leading-snug text-ink">
+          <strong>Usamos cookies para mejorar Papiniano y medir nuestros anuncios.</strong> Nunca usamos tus casos
+          ni documentos.{' '}
+          <Link to="/privacidad" className="text-marca-texto underline underline-offset-2">
+            Más información
+          </Link>
+        </p>
+        <div className="grid shrink-0 grid-cols-2 gap-3 sm:w-72">
+          <Button className="h-12 px-4 text-[1rem] font-semibold" onClick={() => responder('si')}>
+            Sí, acepto
+          </Button>
+          <Button variant="outline" className="h-12 border-regla px-4 text-[1rem] text-ink" onClick={() => responder('no')}>
+            No, gracias
+          </Button>
+        </div>
       </div>
     </section>
   )
