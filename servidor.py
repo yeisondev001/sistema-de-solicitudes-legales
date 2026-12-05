@@ -1368,7 +1368,13 @@ def correos_promociones(u=Depends(solo_admin)):
 def usuarios(u=Depends(solo_admin)):
     return [{**x, "es_admin": bool(x["es_admin"]), "activo": bool(x["activo"]), "plantillas": bool(x["plantillas"]),
              "email": x["email"] or "", "plan": x["plan"] or "activo", "oficina": x["oficina"] or ""}
-            for x in cuentas.listar_usuarios()]
+            for x in cuentas.panel_usuarios()]
+
+
+@app.get("/api/usuarios/resumen")
+def usuarios_resumen(u=Depends(solo_admin)):
+    """Los números de arriba del panel: cuántos hay, cuántos son nuevos, cuántos en prueba y quiénes entraron."""
+    return cuentas.resumen_panel(cuentas.panel_usuarios())
 
 
 class NuevoUsuario(BaseModel):

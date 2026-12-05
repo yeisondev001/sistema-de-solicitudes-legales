@@ -206,6 +206,8 @@ _MIGRACIONES = {
         # cookies de publicidad (Meta): solo si la persona las aceptó, y cuándo. Sin respuesta queda vacío = no
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS consentimiento_ads BOOLEAN",
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS consentimiento_ads_fecha BIGINT",
+        # la última vez que entró (cada inicio de sesión), para el panel de administración
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultimo_acceso BIGINT",
     ],
     "sqlite": [
         "ALTER TABLE usuarios ADD COLUMN email TEXT",
@@ -311,6 +313,7 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN origen TEXT",
         "ALTER TABLE usuarios ADD COLUMN consentimiento_ads INTEGER",
         "ALTER TABLE usuarios ADD COLUMN consentimiento_ads_fecha INTEGER",
+        "ALTER TABLE usuarios ADD COLUMN ultimo_acceso INTEGER",
     ],
 }
 _tablas_listas = False
@@ -406,6 +409,7 @@ def _nueva_sesion(usuario_id: int) -> str:
     token = secrets.token_urlsafe(32)
     _ejecutar("INSERT INTO sesiones (token, usuario_id, vence) VALUES (%s, %s, %s)",
               (token, usuario_id, int(time.time()) + DURACION_SESION))
+    _ejecutar("UPDATE usuarios SET ultimo_acceso = %s WHERE id = %s", (int(time.time()), usuario_id))
     return token
 
 
@@ -466,6 +470,81 @@ def listar_usuarios() -> list:
     return _ejecutar("SELECT u.id, u.usuario, u.nombre, u.es_admin, u.activo, u.email, u.plan, u.prueba_hasta, "
                      "u.plantillas, u.oficina_id, u.origen, o.nombre AS oficina FROM usuarios u "
                      "LEFT JOIN oficinas o ON o.id = u.oficina_id ORDER BY u.id", leer=True)
+
+
+def _epoch(v):
+    """Una fecha de la base (número, datetime o texto «2026-12-03 10:00:00», en UTC) como segundos; None si no hay."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, (int, float)):
+        return int(v)
+    if hasattr(v, "timestamp"):
+        return int(v.timestamp())
+    import calendar
+    for formato in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+        try:
+            return calendar.timegm(time.strptime(str(v)[:19 if " " in str(v) else 10], formato))
+        except ValueError:
+            continue
+    return None
+
+
+def panel_usuarios(ahora: int = None) -> list:
+    """Las cuentas para el panel del administrador: lo de listar_usuarios más cuándo se registró, la última vez que
+    entró, cuántas consultas hizo, cuántos días de prueba gratis le quedan y en qué estado está."""
+    ahora = ahora or int(time.time())
+    filas = _ejecutar(
+        "SELECT u.id, u.usuario, u.nombre, u.es_admin, u.activo, u.email, u.plan, u.prueba_hasta, u.plantillas, "
+        "u.oficina_id, u.origen, u.creado, u.ultimo_acceso, o.nombre AS oficina, "
+        "(SELECT MAX(x.dia) FROM uso x WHERE x.usuario_id = u.id) AS ultimo_uso, "
+        "(SELECT COALESCE(SUM(x.preguntas), 0) FROM uso x WHERE x.usuario_id = u.id) AS preguntas "
+        "FROM usuarios u LEFT JOIN oficinas o ON o.id = u.oficina_id ORDER BY u.id", leer=True)
+    lista = []
+    for f in filas:
+        x = dict(f)
+        x["creado"] = _epoch(x.get("creado"))
+        uso = _epoch(x.pop("ultimo_uso", None))
+        acceso = _epoch(x.get("ultimo_acceso"))
+        # cuentas anteriores a este registro: la última vez que preguntó es lo más cercano a «entró»
+        x["ultimo_acceso"] = max([v for v in (acceso, uso) if v] or [0]) or None
+        x["preguntas"] = int(x.get("preguntas") or 0)
+        hasta = x.get("prueba_hasta")
+        x["dias_prueba"] = None
+        if x["plan"] == "prueba" and hasta:
+            x["dias_prueba"] = -((ahora - hasta) // 86400) if hasta <= ahora else -(-(hasta - ahora) // 86400)
+        if not x["activo"]:
+            x["estado"] = "inactivo"
+        elif x["plan"] == "prueba":
+            x["estado"] = "prueba" if (x["dias_prueba"] or 0) > 0 else "prueba_vencida"
+        else:
+            x["estado"] = {"basico": "aspirante", "activo": "abogado"}.get(x["plan"], x["plan"])
+        lista.append(x)
+    return lista
+
+
+def resumen_panel(lista: list, ahora: int = None) -> dict:
+    """Los números de arriba del panel, a partir de panel_usuarios."""
+    ahora = ahora or int(time.time())
+    dia = 86400
+    clientes = [u for u in lista if not u["es_admin"]]
+    origen = {}
+    for u in clientes:
+        k = (u.get("origen") or "sin dato").split("·")[0].strip() or "sin dato"
+        origen[k] = origen.get(k, 0) + 1
+    return {
+        "total": len(clientes),
+        "nuevos_hoy": sum(1 for u in clientes if (u["creado"] or 0) >= ahora - dia),
+        "nuevos_7d": sum(1 for u in clientes if (u["creado"] or 0) >= ahora - 7 * dia),
+        "nuevos_30d": sum(1 for u in clientes if (u["creado"] or 0) >= ahora - 30 * dia),
+        "en_prueba": sum(1 for u in clientes if u["estado"] == "prueba"),
+        "prueba_por_vencer": sum(1 for u in clientes if u["estado"] == "prueba" and u["dias_prueba"] <= 2),
+        "prueba_vencida": sum(1 for u in clientes if u["estado"] == "prueba_vencida"),
+        "pagando": sum(1 for u in clientes if u["estado"] in ("aspirante", "abogado") and u["activo"]),
+        "activos_7d": sum(1 for u in clientes if (u["ultimo_acceso"] or 0) >= ahora - 7 * dia),
+        "sin_consultas": sum(1 for u in clientes if u["preguntas"] == 0),
+        "inactivos": sum(1 for u in clientes if not u["activo"]),
+        "origen": dict(sorted(origen.items(), key=lambda kv: -kv[1])[:8]),
+    }
 
 
 def cambiar_activo(usuario_id: int, activo: bool):

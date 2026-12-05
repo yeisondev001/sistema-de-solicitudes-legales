@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Building2, Download, Loader2, Trash2, UserPlus } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Building2, Download, ExternalLink, Loader2, Search, Trash2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Cargando } from '@/components/cargando'
 import { TituloSala } from '@/components/oficina'
@@ -13,13 +14,120 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api, ErrorApi } from '@/lib/api'
 import { useSesion } from '@/lib/sesion'
-import type { OficinaAdmin, Usuario } from '@/lib/tipos'
+import type { OficinaAdmin, ResumenUsuarios, Usuario } from '@/lib/tipos'
 
 const PLANES = ['beta', 'prueba', 'basico', 'activo', 'vencido'] as const
 // los asientos de una oficina: uno por abogado, el dueño incluido. El Buffet es para 10; más, por acuerdo
 // aparte (de 10 a 30, como en cuentas.py)
 const ASIENTOS = Array.from({ length: 21 }, (_, i) => i + 10)
 const casilla = 'size-[1.15rem] accent-[var(--t-accent)]'
+const DIA = 86400
+
+const FILTROS = [
+  ['todos', 'Todos'],
+  ['prueba', 'En prueba'],
+  ['por_vencer', 'Prueba por vencer'],
+  ['prueba_vencida', 'Prueba vencida'],
+  ['pagando', 'Pagando'],
+  ['sin_consultas', 'Sin consultas'],
+  ['inactivos', 'Inactivos'],
+] as const
+type Filtro = (typeof FILTROS)[number][0]
+
+function pasaFiltro(u: Usuario, f: Filtro) {
+  switch (f) {
+    case 'prueba': return u.estado === 'prueba'
+    case 'por_vencer': return u.estado === 'prueba' && (u.dias_prueba ?? 99) <= 2
+    case 'prueba_vencida': return u.estado === 'prueba_vencida'
+    case 'pagando': return (u.estado === 'aspirante' || u.estado === 'abogado') && u.activo
+    case 'sin_consultas': return !u.es_admin && (u.preguntas ?? 0) === 0
+    case 'inactivos': return !u.activo
+    default: return true
+  }
+}
+
+const fechaCorta = (s?: number | null) =>
+  s ? new Date(s * 1000).toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
+
+function hace(s?: number | null) {
+  if (!s) return 'nunca'
+  const d = Math.floor((Date.now() / 1000 - s) / DIA)
+  if (d <= 0) return 'hoy'
+  if (d === 1) return 'ayer'
+  if (d < 30) return `hace ${d} días`
+  return fechaCorta(s)
+}
+
+function textoPrueba(u: Usuario) {
+  const d = u.dias_prueba
+  if (d == null) return ''
+  if (d > 0) return `Prueba gratis: ${d === 1 ? 'le queda 1 día' : `le quedan ${d} días`}`
+  if (d === 0) return 'La prueba gratis venció hoy'
+  return `La prueba gratis venció hace ${-d} ${d === -1 ? 'día' : 'días'}`
+}
+
+// los paneles de afuera: se abren en otra pestaña (se entra con la cuenta de siempre; aquí no se guarda ninguna clave)
+const PANELES = [
+  ['Cloudflare (visitas y análisis)', 'https://dash.cloudflare.com/'],
+  ['Render (registros del servidor)', 'https://dashboard.render.com/'],
+  ['Sentry (errores de las pantallas)', 'https://sentry.io/'],
+  ['Microsoft Clarity (cómo usan la página)', 'https://clarity.microsoft.com/'],
+  ['Neon (base de datos)', 'https://console.neon.tech/'],
+  ['Polar (pagos)', 'https://polar.sh/dashboard'],
+  ['Meta (Pixel y anuncios)', 'https://business.facebook.com/events_manager2/'],
+] as const
+
+interface ErrorResumen { id: number; fecha: number; metodo: string; ruta: string; tipo: string; resuelto?: number | null }
+
+/** Errores de las últimas 24 horas (los mismos de «Errores del sistema») y enlaces a los otros paneles. */
+function Salud() {
+  const [errores, setErrores] = useState<ErrorResumen[] | null>(null)
+  useEffect(() => {
+    api.get<ErrorResumen[]>('/api/errores').then(setErrores).catch(() => setErrores([]))
+  }, [])
+  const ahora = Date.now() / 1000
+  const recientes = (errores ?? []).filter((e) => ahora - e.fecha < DIA)
+  const abiertos = recientes.filter((e) => !e.resuelto)
+  return (
+    <Seccion titulo="Salud del sistema">
+      {errores === null ? (
+        <Cargando que="Revisando errores" />
+      ) : (
+        <p className={`rounded-lg border px-4 py-3 font-medium ${
+          abiertos.length ? 'border-red-300 bg-red-50 text-red-900' : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+        }`}>
+          {recientes.length === 0
+            ? 'Sin errores en las últimas 24 horas.'
+            : `${recientes.length} ${recientes.length === 1 ? 'error' : 'errores'} en las últimas 24 horas (${abiertos.length} sin resolver).`}
+        </p>
+      )}
+      {recientes.length > 0 && (
+        <ul className="mt-3 space-y-1 text-[0.92rem] text-ink-soft">
+          {recientes.slice(0, 5).map((e) => (
+            <li key={e.id}>
+              {new Date(e.fecha * 1000).toLocaleString('es-DO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+              {' · '}<span className="text-ink">{e.tipo}</span> en {e.metodo} {e.ruta}{e.resuelto ? ' · ya resuelto' : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3">
+        <Link to="/errores" className="font-medium text-ink underline">Ver todos los errores con detalle</Link>
+      </p>
+      <h3 className="mt-5 mb-2 font-semibold text-ink">Tus otros paneles</h3>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {PANELES.map(([nombre, url]) => (
+          <li key={url}>
+            <a href={url} target="_blank" rel="noopener noreferrer"
+              className="flex items-center justify-between rounded-lg border border-papel-borde bg-background px-4 py-2.5 text-[0.93rem] text-ink hover:bg-card">
+              {nombre} <ExternalLink className="size-4 shrink-0 text-ink-soft" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Seccion>
+  )
+}
 
 /** Administrar usuarios (solo administradores): plan, correo de Google, activo, plantillas y oficina. */
 export default function Usuarios() {
@@ -27,8 +135,12 @@ export default function Usuarios() {
   const [lista, setLista] = useState<Usuario[] | null>(null)
   const [oficinas, setOficinas] = useState<OficinaAdmin[]>([])
   const [error, setError] = useState('')
+  const [resumen, setResumen] = useState<ResumenUsuarios | null>(null)
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [buscar, setBuscar] = useState('')
 
   const cargar = useCallback(() => {
+    api.get<ResumenUsuarios>('/api/usuarios/resumen').then(setResumen).catch(() => {})
     api.get<Usuario[]>('/api/usuarios').then(setLista).catch((e: ErrorApi) => setError(e.message))
     api.get<OficinaAdmin[]>('/api/oficinas').then(setOficinas).catch(() => {})
   }, [])
@@ -49,6 +161,12 @@ export default function Usuarios() {
     }
   }
 
+  const q = buscar.trim().toLowerCase()
+  const visibles = (lista ?? [])
+    .filter((u) => pasaFiltro(u, filtro))
+    .filter((u) => !q || `${u.nombre} ${u.usuario} ${u.email}`.toLowerCase().includes(q))
+    .sort((a, b) => b.id - a.id)
+
   return (
     <div className="mx-auto max-w-[1000px] px-4 py-6 md:px-8 md:py-8">
       <TituloSala titulo="Usuarios" sub="Quién entra al despacho, con qué plan y qué ve.">
@@ -60,14 +178,71 @@ export default function Usuarios() {
         </Button>
       </TituloSala>
       <div className="space-y-5">
+        {resumen && (
+          <Seccion titulo="Resumen">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                [resumen.total, 'Registrados'],
+                [resumen.nuevos_7d, 'Nuevos en 7 días'],
+                [resumen.nuevos_hoy, 'Nuevos hoy'],
+                [resumen.activos_7d, 'Entraron en 7 días'],
+                [resumen.en_prueba, 'En prueba gratis'],
+                [resumen.prueba_por_vencer, 'Prueba vence en 2 días o menos'],
+                [resumen.prueba_vencida, 'Prueba vencida'],
+                [resumen.pagando, 'Pagando'],
+              ].map(([n, etiqueta]) => (
+                <div key={etiqueta} className="rounded-lg border border-papel-borde bg-background px-4 py-3">
+                  <dd className="text-2xl font-semibold text-ink">{n}</dd>
+                  <dt className="text-[0.9rem] text-ink-soft">{etiqueta}</dt>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-[0.92rem] text-ink-soft">
+              {resumen.sin_consultas} registrados todavía no han hecho ninguna consulta. {resumen.nuevos_30d} se registraron en los últimos 30 días.
+              {Object.keys(resumen.origen).length > 0 &&
+                ` Llegaron por: ${Object.entries(resumen.origen).map(([k, n]) => `${k} ${n}`).join(' · ')}.`}
+            </p>
+          </Seccion>
+        )}
+        <Salud />
         <Seccion titulo="Cuentas">
+          <div className="mb-4 space-y-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-soft" />
+              <Input
+                value={buscar}
+                onChange={(e) => setBuscar(e.target.value)}
+                placeholder="Buscar por nombre, usuario o correo"
+                aria-label="Buscar cuentas"
+                className="h-11 bg-background pl-9 text-[0.95rem] md:text-[0.95rem]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {FILTROS.map(([clave, etiqueta]) => (
+                <button
+                  key={clave}
+                  type="button"
+                  onClick={() => setFiltro(clave)}
+                  aria-pressed={filtro === clave}
+                  className={`h-9 rounded-full border px-3.5 text-[0.9rem] ${
+                    filtro === clave
+                      ? 'border-transparent bg-[var(--t-panel-ink)] text-[var(--t-on-panel)]'
+                      : 'border-papel-borde bg-background text-ink'
+                  }`}
+                >
+                  {etiqueta}
+                </button>
+              ))}
+            </div>
+            {lista && <p className="text-[0.9rem] text-ink-soft">Mostrando {visibles.length} de {lista.length}.</p>}
+          </div>
           {error ? (
             <p className="text-destructive">{error}</p>
           ) : !lista ? (
             <Cargando que="Cargando las cuentas" />
           ) : (
             <ul>
-              {lista.map((u) => {
+              {visibles.map((u) => {
                 const propia = u.id === perfil.id
                 return (
                   <li key={u.id} className="space-y-3 border-b border-papel-borde py-4 first:pt-0 last:border-b-0 last:pb-0">
@@ -75,12 +250,22 @@ export default function Usuarios() {
                       <strong>{u.nombre || u.usuario}</strong>
                       <span className="text-ink-soft">
                         {' '}· {u.usuario}{u.es_admin ? ' · admin' : ''}
-                        {u.plan === 'prueba' && u.prueba_hasta
-                          ? ` · prueba hasta ${new Date(u.prueba_hasta * 1000).toLocaleDateString('es-DO')}`
-                          : ''}
                         {u.oficina && ` · en ${u.oficina} (vale el plan de la oficina)`}
                         {u.origen && ` · llegó por ${u.origen}`}
                       </span>
+                    </p>
+                    <p className="text-[0.92rem] text-ink-soft">
+                      Registrado {fechaCorta(u.creado)} · Último acceso: {hace(u.ultimo_acceso)} · {u.preguntas ?? 0}{' '}
+                      {u.preguntas === 1 ? 'consulta' : 'consultas'}
+                      {textoPrueba(u) && (
+                        <>
+                          {' · '}
+                          <span className={u.estado === 'prueba_vencida' || (u.dias_prueba ?? 9) <= 2 ? 'font-medium text-destructive' : 'text-ink'}>
+                            {textoPrueba(u)}
+                          </span>
+                          {u.prueba_hasta ? ` (hasta el ${fechaCorta(u.prueba_hasta)})` : ''}
+                        </>
+                      )}
                     </p>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       <select

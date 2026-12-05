@@ -189,6 +189,31 @@ export interface Usuario {
   oficina: string
   /** por qué canal llegó al crear la cuenta con Google (instagram, google, whatsapp · campaña…); vacío si no se sabe */
   origen?: string | null
+  /** cuándo se registró (segundos) */
+  creado?: number | null
+  /** la última vez que entró o preguntó (segundos); vacío si nunca */
+  ultimo_acceso?: number | null
+  /** cuántas consultas ha hecho en total */
+  preguntas?: number
+  /** en prueba gratis: los días que le quedan (0 = venció hoy, negativo = ya venció hace tantos días); vacío si no está en prueba */
+  dias_prueba?: number | null
+  estado?: 'prueba' | 'prueba_vencida' | 'aspirante' | 'abogado' | 'beta' | 'vencido' | 'inactivo'
+}
+
+/** Los números de arriba del panel de administración */
+export interface ResumenUsuarios {
+  total: number
+  nuevos_hoy: number
+  nuevos_7d: number
+  nuevos_30d: number
+  en_prueba: number
+  prueba_por_vencer: number
+  prueba_vencida: number
+  pagando: number
+  activos_7d: number
+  sin_consultas: number
+  inactivos: number
+  origen: Record<string, number>
 }
 
 export interface Audiencia {
