@@ -242,6 +242,36 @@ def borrar_fecha(u: dict, fecha_id: int):
     _ejecutar("DELETE FROM agenda WHERE id = %s", (fecha_id,))
 
 
+# ── Para el calendario de Google (calendario_google.py): de fondo, sin un abogado que pregunte ──
+def donde_fecha(fecha_id: int):
+    """(oficina_id, usuario_id) de la fecha: de quién es, para saber a qué calendarios llega. None si no existe."""
+    filas = _ejecutar("SELECT oficina_id, usuario_id FROM agenda WHERE id = %s", (fecha_id,), leer=True)
+    return (filas[0]["oficina_id"], filas[0]["usuario_id"]) if filas else None
+
+
+def fecha_para_calendario(fecha_id: int):
+    """La fecha como la da agenda(), más de quién es: (fecha, oficina_id, usuario_id). None si ya no existe."""
+    filas = _ejecutar(
+        "SELECT a.id, a.tipo, a.titulo, a.fecha, a.hora, a.lugar, a.notas, a.expediente_id, a.responsable_id, "
+        f"a.oficina_id, a.usuario_id, x.cliente, x.asunto, {_NOMBRE.format('r')} AS responsable FROM agenda a "
+        "LEFT JOIN casos x ON x.id = a.expediente_id LEFT JOIN usuarios r ON r.id = a.responsable_id WHERE a.id = %s",
+        (fecha_id,), leer=True)
+    if not filas:
+        return None
+    f = filas[0]
+    oficina_id, usuario_id = f["oficina_id"], f["usuario_id"]
+    exp_id, cliente, asunto = f.pop("expediente_id"), f.pop("cliente"), f.pop("asunto")
+    f["expediente"] = {"id": exp_id, "cliente": cliente, "asunto": asunto} if exp_id and cliente else None
+    return _con_responsable(f), oficina_id, usuario_id
+
+
+def fechas_de_expediente(exp_id: int) -> list:
+    """[(id de la fecha, (oficina_id, usuario_id))] de las fechas de un expediente."""
+    return [(f["id"], (f["oficina_id"], f["usuario_id"]))
+            for f in _ejecutar("SELECT id, oficina_id, usuario_id FROM agenda WHERE expediente_id = %s", (exp_id,),
+                               leer=True)]
+
+
 # ── Lo que el abogado guarda en un expediente ────
 def poner_conversacion(u: dict, conv_id: int, exp_id):
     """Guarda la conversación (y su escrito) en un expediente; exp_id None la saca del que estaba."""

@@ -44,10 +44,30 @@ def _doblar(linea: str) -> str:
     return "\r\n".join(partes)
 
 
+def titulo(f: dict) -> str:
+    """Lo que se ve en el calendario: el título y, si es de un expediente, el cliente."""
+    exp = f.get("expediente")
+    return f["titulo"] + (f" · {exp['cliente']}" if exp else "")
+
+
+def descripcion(f: dict, enlace: str) -> str:
+    """El detalle de la fecha: el tipo, el expediente, quién la lleva (en una oficina), las notas y dónde se cambia.
+    Lo usan el .ics y el calendario de Google (calendario_google.py)."""
+    exp = f.get("expediente")
+    detalle = [TIPOS.get(f.get("tipo"), "Otro")]
+    if exp:
+        detalle.append("Expediente: " + exp["cliente"] + (f" — {exp['asunto']}" if exp.get("asunto") else ""))
+    if f.get("de_oficina") and f.get("responsable"):
+        detalle.append("La lleva: " + f["responsable"]["nombre"])
+    if f.get("notas"):
+        detalle += ["", f["notas"]]
+    detalle += ["", f"Se cambia en Papiniano: {enlace}"]
+    return "\n".join(detalle)
+
+
 def _evento(f: dict, ahora: datetime, enlace: str) -> list:
     """Una fecha de la agenda (como la da expedientes.agenda) como evento del calendario."""
     tipo = TIPOS.get(f.get("tipo"), "Otro")
-    exp = f.get("expediente")
     lineas = ["BEGIN:VEVENT", f"UID:agenda-{f['id']}@{DOMINIO}", f"DTSTAMP:{ahora.strftime(_UTC)}"]
     if f.get("hora"):
         inicio = datetime.fromisoformat(f"{f['fecha']}T{f['hora']}").replace(tzinfo=ZONA_RD).astimezone(timezone.utc)
@@ -57,18 +77,11 @@ def _evento(f: dict, ahora: datetime, enlace: str) -> list:
         dia = date.fromisoformat(f["fecha"])
         lineas += [f"DTSTART;VALUE=DATE:{dia:%Y%m%d}", f"DTEND;VALUE=DATE:{dia + timedelta(days=1):%Y%m%d}",
                    "TRANSP:TRANSPARENT"]
-    lineas.append("SUMMARY:" + _texto(f["titulo"] + (f" · {exp['cliente']}" if exp else "")))
+    lineas.append("SUMMARY:" + _texto(titulo(f)))
     if f.get("lugar"):
         lineas.append("LOCATION:" + _texto(f["lugar"]))
-    detalle = [tipo]
-    if exp:
-        detalle.append("Expediente: " + exp["cliente"] + (f" — {exp['asunto']}" if exp.get("asunto") else ""))
-    if f.get("de_oficina") and f.get("responsable"):
-        detalle.append("La lleva: " + f["responsable"]["nombre"])
-    if f.get("notas"):
-        detalle += ["", f["notas"]]
-    detalle += ["", f"Se cambia en Papiniano: {enlace}"]
-    lineas += ["DESCRIPTION:" + _texto("\n".join(detalle)), "CATEGORIES:" + _texto(tipo), f"URL:{enlace}", "END:VEVENT"]
+    lineas += ["DESCRIPTION:" + _texto(descripcion(f, enlace)), "CATEGORIES:" + _texto(tipo), f"URL:{enlace}",
+               "END:VEVENT"]
     return lineas
 
 

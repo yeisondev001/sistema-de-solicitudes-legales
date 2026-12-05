@@ -36,7 +36,7 @@ El primer usuario real es un abogado del área **Inmobiliario (Tierras)**, que e
 
 | Dónde | Variables |
 |---|---|
-| Render → Environment | `DATABASE_URL`, `JURIS_DATABASE_URL` (todas las bases de jurisprudencia en una, la principal primero), `IA_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CODIGO_INSTALACION`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIETO_API_TOKEN` (opcional: la clave de la API de seguimiento) |
+| Render → Environment | `DATABASE_URL`, `JURIS_DATABASE_URL` (todas las bases de jurisprudencia en una, la principal primero), `IA_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CODIGO_INSTALACION`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIETO_API_TOKEN` (opcional: la clave de la API de seguimiento), `CALENDARIO_GOOGLE` (opcional: `todos` cuando Google apruebe el permiso del calendario; sin ella, «Conectar con Google Calendar» lo ve solo el administrador) |
 | GitHub → Settings → Secrets → Actions | `JURIS_DATABASE_URL` (principal), `JURIS_ARCHIVO_URLS` (los 4 archivos), `CF_ACCOUNT_ID`, `CF_API_TOKEN` |
 | Kaggle → Add-ons → Secrets | `JURIS_URLS` (todas las bases, igual que en Render) |
 
@@ -71,6 +71,14 @@ El primer usuario real es un abogado del área **Inmobiliario (Tierras)**, que e
   - **Se sigue leyendo aunque la prueba o el plan terminen** (solo una cuenta desactivada da 404): borrarle a un abogado sus audiencias del celular por no pagar a tiempo le puede costar una audiencia, y fechas nuevas no puede agregar sin plan.
   - **Sin el bloqueo por intentos fallidos:** los pedidos salen de las mismas direcciones de Google para miles de personas, y un enlace viejo pidiéndose a cada rato bloquearía a los demás. La clave larga es la protección.
   - **Ley 172-13:** allá se ve el título, la hora, el lugar, el cliente del expediente y las notas; la ventana lo dice. «Cambiar el enlace» hace uno nuevo y el anterior deja de servir.
+- **Google Calendar al momento (`calendario_google.py`, 5 dic):** en la misma ventana, «Conectar con Google Calendar» reemplaza el pegar el enlace. Google le pide permiso y Papiniano crea en su Google un calendario aparte, **«Papiniano»**, donde cada cambio de la agenda llega en segundos (aviso un día y una hora antes; los de todo el día, a las 9:00 a. m. del día antes).
+  - **Permiso:** solo `calendar.app.created` (crear calendarios propios y manejar sus eventos; no ve los otros). Es **sensible**: hay que pedirle a Google la verificación (gratis; los «restringidos» son los que piden auditoría pagada). **Mientras no la apruebe, solo lo ve el administrador** (`calendario_google.disponible`); al aprobarla, en Render `CALENDARIO_GOOGLE=todos`.
+  - **En Google Cloud** (el mismo proyecto y cliente de «Entrar con Google»): activar **Google Calendar API**, y en la pantalla de consentimiento declarar el permiso `.../auth/calendar.app.created`. Usa la misma vuelta `/oauth_callback`: la cookie `google_para=calendario-mias|calendario-todas` la desvía a `_vuelta_calendario`, que vuelve a `/agenda?google=conectado|cancelado|error&motivo=<código>` (los mensajes están en `pages/agenda.tsx`, para que nadie arme un enlace que muestre otro texto).
+  - **Tabla `calendario_google`:** el refresh token (sin cifrar: solo sirve con `GOOGLE_CLIENT_SECRET`, que está en Render y no en la base), el id del calendario, `mias`, `pasado` (cuándo se pasó todo) y `error` (lo que la ventana le muestra: API sin activar, permiso quitado…).
+  - **Cada cambio** (crear, cambiar o borrar una fecha; cambiar o borrar un expediente) va de fondo (`BackgroundTasks` → `al_cambiar`): la pone o la quita en el calendario de cada abogado conectado que la ve (en una oficina, con «solo las mías», solo las que lleva él). Nunca demora ni rompe el guardar.
+  - **Pasar todo** (`pasar_todo`): al conectar, con «Volver a pasar todo», al cambiar «solo las mías», y solo al abrir la Agenda si hace más de 6 horas (cubre entrar o salir de una oficina, lo que se cambió o borró allá, un cambio perdido por un reinicio). Va desde hace 30 días; cada evento lleva id `papiniano<id>` y una huella, así solo manda lo que cambió y no duplica. Lo que el abogado agregue a mano en ese calendario no se toca. Si borró el calendario allá, se crea otro.
+  - **Desconectar:** borra el calendario «Papiniano» de su Google y le devuelve el permiso a Google (`/revoke`).
+  - **Privacidad:** la política tiene la sección «Su agenda en su calendario», con la declaración de **Uso Limitado** que pide Google. Los registros solo llevan el número de la cuenta, nunca el contenido de las fechas.
 - **Falta:** que Papiniano calcule los plazos (por ejemplo, un mes para apelar), con reglas en el código como las prestaciones; avisos por correo de lo que vence.
 
 ## Cómo funciona la jurisprudencia

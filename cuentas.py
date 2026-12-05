@@ -219,6 +219,17 @@ _MIGRACIONES = {
         # la clave secreta del enlace de su agenda para el calendario del celular (calendario.py, 5 dic)
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS calendario TEXT",
         "CREATE UNIQUE INDEX IF NOT EXISTS usuarios_calendario ON usuarios (calendario)",
+        # su agenda conectada a su Google Calendar, al momento (calendario_google.py): el permiso de Google (solo sirve
+        # con GOOGLE_CLIENT_SECRET, que no está en la base), el calendario «Papiniano» que se creó en su Google, si van
+        # solo las suyas (en una oficina), cuándo se pasó todo por última vez y el último problema, para mostrárselo
+        """CREATE TABLE IF NOT EXISTS calendario_google (
+            usuario_id BIGINT PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+            token TEXT,
+            calendario_id TEXT,
+            mias BOOLEAN NOT NULL DEFAULT TRUE,
+            conectado BIGINT NOT NULL,
+            pasado BIGINT,
+            error TEXT)""",
     ],
     "sqlite": [
         "ALTER TABLE usuarios ADD COLUMN email TEXT",
@@ -331,6 +342,14 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN pago_mensual_usd REAL",
         "ALTER TABLE usuarios ADD COLUMN calendario TEXT",
         "CREATE UNIQUE INDEX IF NOT EXISTS usuarios_calendario ON usuarios (calendario)",
+        """CREATE TABLE IF NOT EXISTS calendario_google (
+            usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+            token TEXT,
+            calendario_id TEXT,
+            mias INTEGER NOT NULL DEFAULT 1,
+            conectado INTEGER NOT NULL,
+            pasado INTEGER,
+            error TEXT)""",
     ],
 }
 _tablas_listas = False
@@ -861,12 +880,23 @@ def usuario_de_calendario(clave: str):
     puede costar una audiencia. Fechas nuevas no puede agregar sin plan, así que no se lleva nada gratis."""
     if not clave or len(clave) < 32:
         return None
-    filas = _ejecutar(
-        "SELECT u.*, o.nombre AS oficina_nombre, o.plan AS oficina_plan, o.dueno_id AS oficina_dueno "
-        "FROM usuarios u LEFT JOIN oficinas o ON o.id = u.oficina_id WHERE u.calendario = %s", (clave,), leer=True)
+    filas = _ejecutar(f"{_CUENTA} WHERE u.calendario = %s", (clave,), leer=True)
     if not filas or not filas[0]["activo"]:
         return None
     return _limpio(filas[0])
+
+
+def usuario_por_id(usuario_id: int):
+    """La cuenta por su número, como la da la sesión, o None si no existe o está desactivada. Para lo que se hace de
+    fondo, sin un pedido del abogado (el calendario de Google, calendario_google.py)."""
+    filas = _ejecutar(f"{_CUENTA} WHERE u.id = %s", (usuario_id,), leer=True)
+    if not filas or not filas[0]["activo"]:
+        return None
+    return _limpio(filas[0])
+
+
+_CUENTA = ("SELECT u.*, o.nombre AS oficina_nombre, o.plan AS oficina_plan, o.dueno_id AS oficina_dueno "
+           "FROM usuarios u LEFT JOIN oficinas o ON o.id = u.oficina_id")
 
 
 # ── Conversaciones del asistente ─────────────────
