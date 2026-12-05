@@ -358,17 +358,14 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
 /**
  * Lo que dicen los colegas, en un carrusel que se mueve solo (en el celular y en la computadora): un testimonio a la
  * vista, todos del mismo alto, y debajo las flechas y un punto por testimonio (el del que se ve, alargado y en vino).
- * Pasa al siguiente cada 6 s mientras está en pantalla, y después del último vuelve al primero. Con el mouse encima se
- * queda quieto (para leerlo) y sigue al quitarlo. Si la persona lo pasa ella (con el dedo, las flechas o los puntos),
- * espera un rato para dejarla leer y sigue solo.
+ * Gira siempre: pasa al siguiente cada 6 s mientras está en pantalla, y después del último vuelve al primero. Solo se
+ * detiene con el mouse encima (para leerlo) y sigue al quitarlo. Si la persona lo pasa ella (con el dedo, las flechas o
+ * los puntos), sigue girando desde ahí.
  */
 function Testimonios() {
   const total = TESTIMONIOS.length
-  const { lista, actual, ir, esperar, gestos, mouse } = useCarrusel(total)
-  const tocar = (i: number) => {
-    esperar()
-    ir((i + total) % total)
-  }
+  const { lista, actual, ir, gestos, mouse } = useCarrusel(total)
+  const tocar = (i: number) => ir((i + total) % total)
   return (
     <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-5 md:space-y-9')}>
       <Encabezado antetitulo="LO QUE DICEN LOS ABOGADOS" titulo="Colegas que ya lo usaron." />
@@ -443,26 +440,24 @@ function Flecha({ atras = false, onClick }: { atras?: boolean; onClick: () => vo
 }
 
 const PASA_CADA_MS = 6000
-const ESPERA_SI_LO_TOCA_MS = 12000
 const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * El carrusel sobre el desplazamiento de lado del navegador (sin librerías: la página de los anuncios tiene que abrir
  * rápido): cuál se ve sale de cuánto se desplazó, e `ir` lo lleva a uno. Pasa solo mientras está en pantalla; con la
- * preferencia de «reducir movimiento» también pasa, pero salta sin deslizarse. `esperar` lo deja quieto un rato (la
- * persona lo está pasando ella) y `mouse` lo deja quieto mientras el mouse está encima (solo el mouse: en el celular,
- * un toque dejaría «encima» pegado hasta tocar en otro lado).
+ * preferencia de «reducir movimiento» también pasa, pero salta sin deslizarse. Cada vez que cambia el que se ve (solo
+ * o porque la persona lo pasó), cuenta 6 s de nuevo.
  *
- * Bajar la página con el dedo o la rueda del mouse encima del carrusel no cuenta como tocarlo: solo un gesto de lado.
- * (Antes cualquier toque lo dejaba quieto para siempre, y como casi todos bajan con el dedo encima, no se movía.)
+ * Solo lo detiene el mouse encima (`mouse`; solo el mouse: en el celular, un toque dejaría «encima» pegado hasta tocar
+ * en otro lado). Mientras un dedo está apoyado tampoco pasa, para no arrebatárselo a mitad del gesto; al soltarlo
+ * sigue. (Antes cualquier toque lo dejaba quieto para siempre, y como casi todos bajan con el dedo encima, no se movía.)
  */
 function useCarrusel(total: number) {
   const lista = useRef<HTMLDivElement>(null)
-  const dedo = useRef<{ x: number; y: number } | null>(null)
   const [actual, setActual] = useState(0)
   const [aLaVista, setALaVista] = useState(false)
-  const [tocado, setTocado] = useState(0)   // cuándo lo pasó la persona por última vez
   const [encima, setEncima] = useState(false)   // el mouse está encima
+  const [dedo, setDedo] = useState(false)       // un dedo apoyado en el carrusel
 
   // lo que avanza el desplazamiento de un testimonio al siguiente (su ancho más el espacio entre los dos)
   const paso = (l: HTMLElement) => {
@@ -475,8 +470,6 @@ function useCarrusel(total: number) {
     if (l) l.scrollTo({ left: i * paso(l), behavior: quieto() ? 'auto' : 'smooth' })
   }, [])
 
-  const esperar = useCallback(() => setTocado(Date.now()), [])
-
   useEffect(() => {
     if (!lista.current) return
     const mirador = new IntersectionObserver(([e]) => setALaVista(e.isIntersecting), { threshold: 0.6 })
@@ -485,33 +478,19 @@ function useCarrusel(total: number) {
   }, [])
 
   useEffect(() => {
-    if (!aLaVista || encima) return
-    const espera = Math.max(PASA_CADA_MS, tocado + ESPERA_SI_LO_TOCA_MS - Date.now())
-    const t = setTimeout(() => ir((actual + 1) % total), espera)
+    if (!aLaVista || encima || dedo) return
+    const t = setTimeout(() => ir((actual + 1) % total), PASA_CADA_MS)
     return () => clearTimeout(t)
-  }, [aLaVista, encima, actual, tocado, total, ir])
+  }, [aLaVista, encima, dedo, actual, total, ir])
 
   const gestos = {
     onScroll: () => {
       const l = lista.current
       if (l) setActual(Math.min(total - 1, Math.max(0, Math.round(l.scrollLeft / paso(l)))))
     },
-    onTouchStart: (e: React.TouchEvent) => {
-      dedo.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-    },
-    onTouchMove: (e: React.TouchEvent) => {
-      const d = dedo.current
-      if (d && Math.abs(e.touches[0].clientX - d.x) > Math.abs(e.touches[0].clientY - d.y) + 4) {
-        dedo.current = null
-        esperar()
-      }
-    },
-    onWheel: (e: React.WheelEvent) => {
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) esperar()
-    },
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') esperar()
-    },
+    onTouchStart: () => setDedo(true),
+    onTouchEnd: () => setDedo(false),
+    onTouchCancel: () => setDedo(false),
   }
 
   const mouse = {
@@ -519,7 +498,7 @@ function useCarrusel(total: number) {
     onPointerLeave: (e: React.PointerEvent) => e.pointerType === 'mouse' && setEncima(false),
   }
 
-  return { lista, actual, ir, esperar, gestos, mouse }
+  return { lista, actual, ir, gestos, mouse }
 }
 
 function Encabezado({ antetitulo, titulo, claro = false }: { antetitulo: string; titulo: string; claro?: boolean }) {
