@@ -36,7 +36,7 @@ El primer usuario real es un abogado del área **Inmobiliario (Tierras)**, que e
 
 | Dónde | Variables |
 |---|---|
-| Render → Environment | `DATABASE_URL`, `JURIS_DATABASE_URL` (todas las bases de jurisprudencia en una, la principal primero), `IA_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CODIGO_INSTALACION`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Render → Environment | `DATABASE_URL`, `JURIS_DATABASE_URL` (todas las bases de jurisprudencia en una, la principal primero), `IA_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CODIGO_INSTALACION`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIETO_API_TOKEN` (opcional: la clave de la API de seguimiento) |
 | GitHub → Settings → Secrets → Actions | `JURIS_DATABASE_URL` (principal), `JURIS_ARCHIVO_URLS` (los 4 archivos), `CF_ACCOUNT_ID`, `CF_API_TOKEN` |
 | Kaggle → Add-ons → Secrets | `JURIS_URLS` (todas las bases, igual que en Render) |
 
@@ -450,6 +450,32 @@ El administrador baja la lista en Usuarios → «Correos para promociones» (`/a
 a Brevo o Mailchimp, que ponen el enlace de baja en cada correo; quien se da de baja allá queda bloqueado allá. Antes
 de la primera promoción, que un abogado lea la cláusula de Privacidad. Las cuentas de antes no aceptaron: no se les
 mandan promociones.
+
+## API de seguimiento de clientes (`seguimiento.py`, 5 dic)
+`GET /api/interno/usuarios`, **solo lectura**, para Prieto, el asistente del dueño que da seguimiento a los clientes:
+quién se registró y cuándo, su correo, plan y estado, cuántos días de prueba le quedan, si paga y cuánto usa la app.
+
+- **Clave:** cabecera `Authorization: Bearer <clave>`. La clave vive **solo** en la variable `PRIETO_API_TOKEN` de
+  Render; la genera el dueño y nunca va en el código ni en el chat. Sin la variable, la dirección da 404, como si no
+  existiera. Con una clave mala o sin clave, da 401 sin más detalle.
+- **Límites:** 30 consultas buenas por hora, después 429 (el contador está en memoria y se reinicia con Render). Las
+  fallidas no gastan esas 30; 6 fallos seguidos desde la misma conexión la frenan 15 minutos.
+- **`?desde=AAAA-MM-DD`:** filtra la lista por fecha de registro; el resumen siempre es de todos. Fechas en ISO 8601 con
+  la hora de Santo Domingo. Los administradores no salen.
+- **Privacidad (Ley 172-13):** solo conteos y marcas. Nunca el texto de las consultas o escritos, ni los clientes,
+  casos o fechas de la agenda. `uso_calculadora_prestaciones` sale vacío: la calculadora corre en el navegador y no se
+  anota por cuenta.
+- **Columnas nuevas de `usuarios`:**
+  - `vino_de_anuncio`: se marca al crear la cuenta si el enlace traía `utm_medium=anuncio` (`web/src/lib/canal.ts`).
+    Las cuentas de antes quedan vacías, porque no se sabe. El fbclid no se usa: Meta lo pone en todos los enlaces.
+  - `no_contactar`: casilla en el panel Usuarios.
+  - `ultimo_pago` y `pago_mensual_usd`: los anota el aviso de Polar en cada `order.paid` con monto, renovaciones
+    incluidas (`pagos.cobro`). El anual se divide entre 12.
+- **Estados:** `prueba`, `activo`, `vencido` (se le acabó la prueba o el plan sin haber pagado nunca) y `cancelado`
+  (pagó y ya venció, o el administrador desactivó la cuenta). `pago` es verdad solo con un cobro de Polar y la cuenta
+  activa: una cuenta Beta o una que el administrador pasó a Abogado a mano no cuenta como que paga.
+- **El enlace de los anuncios** en el Administrador de anuncios de Meta tiene que llevar `utm_medium=anuncio`, por
+  ejemplo `https://papinianord.com/prueba-gratis?utm_source={{site_source_name}}&utm_medium=anuncio&utm_campaign={{ad.name}}`.
 
 ## Google y los asistentes de IA (SEO, 19 nov)
 - `web/public/robots.txt` deja entrar a todos (también a los robots de IA); solo `/api/` queda fuera. `sitemap.xml`

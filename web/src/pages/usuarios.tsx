@@ -148,7 +148,7 @@ export default function Usuarios() {
 
   async function cambiar(
     u: Usuario,
-    cambio: Partial<Pick<Usuario, 'plan' | 'email' | 'activo' | 'plantillas' | 'oficina_id'>>,
+    cambio: Partial<Pick<Usuario, 'plan' | 'email' | 'activo' | 'plantillas' | 'oficina_id' | 'no_contactar'>>,
     aviso?: string,
   ) {
     try {
@@ -330,6 +330,21 @@ export default function Usuarios() {
                         onChange={(e) => cambiar(u, { plantillas: e.target.checked }, 'Listo: se aplica cuando esa persona vuelva a entrar.')}
                       />
                       Ve las plantillas de solicitudes
+                    </label>
+                    <label className="flex items-center gap-2 text-[0.95rem] text-ink">
+                      <input
+                        type="checkbox"
+                        className={casilla}
+                        checked={!!u.no_contactar}
+                        onChange={(e) =>
+                          cambiar(
+                            u,
+                            { no_contactar: e.target.checked },
+                            e.target.checked ? 'Listo: no se le escribirá más.' : 'Listo: se le puede volver a escribir.',
+                          )
+                        }
+                      />
+                      No contactar (pidió que no le escriban)
                     </label>
                   </li>
                 )

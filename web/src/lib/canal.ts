@@ -6,6 +6,11 @@
  * nombre del canal.
  */
 const CLAVE = 'papiniano_canal'
+// si llegó por un anuncio: el enlace del anuncio trae utm_medium=anuncio (lo pone el dueño en el Administrador de
+// anuncios de Meta). Solo se anota el sí. El fbclid no sirve para esto (Instagram y Facebook lo ponen en todos los
+// enlaces, no solo en los anuncios) y nunca se lee ni se guarda
+const ANUNCIO = 'papiniano_anuncio'
+const MEDIOS_DE_ANUNCIO = ['anuncio', 'anuncios', 'ads', 'paid', 'paid_social', 'paidsocial', 'cpc']
 
 // la página de donde vino → el nombre del canal
 const SITIOS: [RegExp, string][] = [
@@ -30,8 +35,11 @@ const limpio = (s: string) =>
 
 export function anotarCanal() {
   try {
-    if (sessionStorage.getItem(CLAVE)) return
     const p = new URLSearchParams(location.search)
+    // «anuncio=1»: lo pasa el navegador de Instagram o Facebook al abrir la página en el navegador de verdad
+    if (MEDIOS_DE_ANUNCIO.includes(limpio(p.get('utm_medium') || '')) || p.get('anuncio') === '1')
+      sessionStorage.setItem(ANUNCIO, '1')
+    if (sessionStorage.getItem(CLAVE)) return
     // viene del navegador de Instagram o Facebook (lib/navegador.ts), que lo pasa ya anotado: «ig · tier-list»
     const pasado = (p.get('canal') || '').toLowerCase().replace(/[^a-z0-9_· -]/g, '').slice(0, 60).trim()
     if (pasado) return sessionStorage.setItem(CLAVE, pasado)
@@ -55,8 +63,17 @@ export function canal(): string {
   }
 }
 
-/** Entrar con Google, llevando de dónde llegó la visita (se guarda solo si la cuenta es nueva). */
+export function deAnuncio(): boolean {
+  try {
+    return sessionStorage.getItem(ANUNCIO) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** Entrar con Google, llevando de dónde llegó la visita y si fue por un anuncio (se guarda solo si la cuenta es nueva). */
 export function urlGoogle(): string {
   const c = canal()
-  return c ? `/api/google?canal=${encodeURIComponent(c)}` : '/api/google'
+  const partes = [c && `canal=${encodeURIComponent(c)}`, deAnuncio() && 'anuncio=1'].filter(Boolean)
+  return partes.length ? `/api/google?${partes.join('&')}` : '/api/google'
 }

@@ -31,6 +31,7 @@ import modelos
 import pagos
 import redaccion
 import redactar
+import seguimiento
 import temas
 from generators import generar_expedientes, generar_escrito, pdf_escrito, nombre_escrito
 from jurisprudencia import basedatos as juris_db, buscador as juris_buscar, ia as juris_ia, procesar as juris_proc
@@ -325,7 +326,7 @@ def crear_admin(datos: NuevoAdmin, respuesta: Response, request: Request):
 
 
 @app.get("/api/google")
-def google_ir(request: Request, canal: str = ""):
+def google_ir(request: Request, canal: str = "", anuncio: str = ""):
     g = _google()
     if not g:
         raise HTTPException(404, "Entrar con Google no está configurado.")
@@ -340,6 +341,9 @@ def google_ir(request: Request, canal: str = ""):
     r.set_cookie("google_estado", estado, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
     if canal:
         r.set_cookie("google_canal", canal, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
+    # llegó por un anuncio (el enlace traía utm_medium=anuncio): solo el sí, para la cuenta nueva (vino_de_anuncio)
+    if anuncio == "1":
+        r.set_cookie("google_anuncio", "1", max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
     return r
 
 
@@ -364,7 +368,8 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
                           headers={"Authorization": f"Bearer {tok.json()['access_token']}"}).json()
         u, token = cuentas.entrar_con_google(datos.get("email", ""), datos.get("name", ""),
                                              bool(datos.get("email_verified")),
-                                             origen=request.cookies.get("google_canal", ""))
+                                             origen=request.cookies.get("google_canal", ""),
+                                             anuncio=request.cookies.get("google_anuncio") == "1")
     except ValueError as ex:
         return volver(str(ex))
     except Exception:
@@ -373,6 +378,7 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
     r = RedirectResponse("/", 302)
     r.delete_cookie("google_estado", path="/")
     r.delete_cookie("google_canal", path="/")
+    r.delete_cookie("google_anuncio", path="/")
     if u.get("es_nuevo"):
         # cuenta recién creada: la web (lib/pixel.ts) lo lee una vez para anotar el registro en el Meta Pixel y la borra.
         # Solo el número de la cuenta; por eso no es httponly.
@@ -440,6 +446,9 @@ async def pagos_aviso(request: Request, tareas: BackgroundTasks):
     except ValueError:
         raise HTTPException(400, "Aviso mal formado.")
     logging.getLogger("papiniano").info("Aviso de Polar: %s", hecho)
+    cobrado = pagos.cobro(cuerpo)
+    if cobrado:
+        cuentas.anotar_pago(*cobrado)   # para el seguimiento (seguimiento.py): quién paga de verdad y cuánto entra
     compra = pagos.compra_confirmada(cuerpo)
     # a Meta solo va si esa cuenta aceptó las cookies de publicidad (consentimiento_ads); sin cuenta o sin respuesta, no
     if compra and cuentas.acepta_ads(compra["usuario_id"]):
@@ -1377,6 +1386,41 @@ def usuarios_resumen(u=Depends(solo_admin)):
     return cuentas.resumen_panel(cuentas.panel_usuarios())
 
 
+# ── API INTERNA DE SEGUIMIENTO (solo lectura) ────
+# Para Prieto, el asistente del dueño que da seguimiento a los clientes (seguimiento.py dice qué devuelve). Entra con
+# «Authorization: Bearer <clave>»; la clave vive solo en la variable PRIETO_API_TOKEN de Render (el repositorio es
+# público) y, sin ella, esta dirección no existe (404). Solo lee: no cambia nada en la base.
+PRIETO_POR_HORA = 30
+_PRIETO: list = []   # cuándo fueron las llamadas buenas de la última hora (en memoria: si Render reinicia, vuelve a cero)
+
+
+@app.get("/api/interno/usuarios")
+def interno_usuarios(request: Request, desde: str = ""):
+    clave = os.environ.get("PRIETO_API_TOKEN", "").strip()
+    if not clave:
+        return JSONResponse({"detail": "No existe."}, 404)   # igual que cualquier dirección que no existe
+    # quien prueba claves: 6 fallos seguidos desde la misma conexión la frenan 15 minutos. Los fallos no gastan las 30
+    # llamadas de Prieto (si las gastaran, cualquiera podría dejarlo sin consultas)
+    if _demasiados_intentos(request, "prieto"):
+        return JSONResponse({"detail": "Demasiados intentos."}, 429, headers={"Retry-After": "900"})
+    dada = request.headers.get("authorization", "")
+    if not dada.startswith("Bearer ") or not secrets.compare_digest(dada[7:].strip().encode(), clave.encode()):
+        _fallo(request, "prieto")
+        return JSONResponse({"detail": "No autorizado."}, 401, headers={"WWW-Authenticate": "Bearer"})
+    ahora = time.time()
+    _PRIETO[:] = [t for t in _PRIETO if ahora - t < 3600]
+    if len(_PRIETO) >= PRIETO_POR_HORA:
+        espera = int(3600 - (ahora - _PRIETO[0])) + 1
+        return JSONResponse({"detail": f"Máximo {PRIETO_POR_HORA} consultas por hora."}, 429,
+                            headers={"Retry-After": str(espera)})
+    try:
+        inicio = seguimiento.inicio_del_dia(desde) if desde else None
+    except ValueError:
+        return JSONResponse({"detail": "«desde» va como AAAA-MM-DD."}, 400)
+    _PRIETO.append(ahora)
+    return JSONResponse(seguimiento.informe(int(ahora), inicio), headers={"Cache-Control": "no-store"})
+
+
 class NuevoUsuario(BaseModel):
     usuario: str
     nombre: str = ""
@@ -1401,6 +1445,8 @@ class CambioUsuario(BaseModel):
     email: str | None = None
     activo: bool | None = None
     plantillas: bool | None = None
+    # pidió que no le escriban más (Ley 172-13); la API de seguimiento lo pasa tal cual
+    no_contactar: bool | None = None
     # la oficina en la que queda (null: sin oficina); solo cuenta si viene en el pedido
     oficina_id: int | None = None
 
@@ -1419,6 +1465,8 @@ def cambiar_usuario(uid: int, c: CambioUsuario, u=Depends(solo_admin)):
             cuentas.cambiar_activo(uid, c.activo)
         if c.plantillas is not None:
             cuentas.cambiar_plantillas(uid, c.plantillas)
+        if c.no_contactar is not None:
+            cuentas.poner_no_contactar(uid, c.no_contactar)
         if "oficina_id" in c.model_fields_set:
             cuentas.poner_en_oficina(uid, c.oficina_id)
     except ValueError as ex:

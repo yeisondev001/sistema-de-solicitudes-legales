@@ -208,6 +208,14 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS consentimiento_ads_fecha BIGINT",
         # la última vez que entró (cada inicio de sesión), para el panel de administración
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultimo_acceso BIGINT",
+        # seguimiento de clientes (seguimiento.py, 5 dic). Si llegó por un anuncio: el enlace del anuncio trae
+        # utm_medium=anuncio (web/src/lib/canal.ts). Solo el sí o el no, nunca el fbclid. Vacío = cuenta de antes, no se sabe
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS vino_de_anuncio BOOLEAN",
+        # pidió que no le escriban más (Ley 172-13): lo marca el administrador en el panel Usuarios
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS no_contactar BOOLEAN NOT NULL DEFAULT FALSE",
+        # el último cobro que avisó Polar y cuánto deja al mes (el anual entre 12): así se sabe quién paga de verdad
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultimo_pago BIGINT",
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS pago_mensual_usd DOUBLE PRECISION",
     ],
     "sqlite": [
         "ALTER TABLE usuarios ADD COLUMN email TEXT",
@@ -314,6 +322,10 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN consentimiento_ads INTEGER",
         "ALTER TABLE usuarios ADD COLUMN consentimiento_ads_fecha INTEGER",
         "ALTER TABLE usuarios ADD COLUMN ultimo_acceso INTEGER",
+        "ALTER TABLE usuarios ADD COLUMN vino_de_anuncio INTEGER",
+        "ALTER TABLE usuarios ADD COLUMN no_contactar INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE usuarios ADD COLUMN ultimo_pago INTEGER",
+        "ALTER TABLE usuarios ADD COLUMN pago_mensual_usd REAL",
     ],
 }
 _tablas_listas = False
@@ -495,7 +507,7 @@ def panel_usuarios(ahora: int = None) -> list:
     ahora = ahora or int(time.time())
     filas = _ejecutar(
         "SELECT u.id, u.usuario, u.nombre, u.es_admin, u.activo, u.email, u.plan, u.prueba_hasta, u.plantillas, "
-        "u.oficina_id, u.origen, u.creado, u.ultimo_acceso, o.nombre AS oficina, "
+        "u.oficina_id, u.origen, u.creado, u.ultimo_acceso, u.no_contactar, o.nombre AS oficina, "
         "(SELECT MAX(x.dia) FROM uso x WHERE x.usuario_id = u.id) AS ultimo_uso, "
         "(SELECT COALESCE(SUM(x.preguntas), 0) FROM uso x WHERE x.usuario_id = u.id) AS preguntas "
         "FROM usuarios u LEFT JOIN oficinas o ON o.id = u.oficina_id ORDER BY u.id", leer=True)
@@ -508,6 +520,7 @@ def panel_usuarios(ahora: int = None) -> list:
         # cuentas anteriores a este registro: la última vez que preguntó es lo más cercano a «entró»
         x["ultimo_acceso"] = max([v for v in (acceso, uso) if v] or [0]) or None
         x["preguntas"] = int(x.get("preguntas") or 0)
+        x["no_contactar"] = bool(x.get("no_contactar"))
         hasta = x.get("prueba_hasta")
         x["dias_prueba"] = None
         if x["plan"] == "prueba" and hasta:
@@ -545,6 +558,33 @@ def resumen_panel(lista: list, ahora: int = None) -> dict:
         "inactivos": sum(1 for u in clientes if not u["activo"]),
         "origen": dict(sorted(origen.items(), key=lambda kv: -kv[1])[:8]),
     }
+
+
+def datos_seguimiento() -> dict:
+    """Lo que la API de seguimiento (seguimiento.py) suma a panel_usuarios, por número de cuenta: marcas y conteos.
+    Nunca el contenido: ni el texto de las consultas o escritos, ni los clientes, casos o fechas de la agenda."""
+    filas = _ejecutar(
+        "SELECT u.id, u.consentimiento_ads, u.vino_de_anuncio, u.no_contactar, u.promociones, u.ultimo_pago, "
+        "u.pago_mensual_usd, o.plan AS oficina_plan, "
+        "(SELECT COALESCE(SUM(x.escritos), 0) FROM uso x WHERE x.usuario_id = u.id) AS escritos, "
+        "(SELECT COUNT(*) FROM casos c WHERE c.usuario_id = u.id) AS expedientes, "
+        "(SELECT COUNT(*) FROM agenda a WHERE a.usuario_id = u.id) AS fechas "
+        "FROM usuarios u LEFT JOIN oficinas o ON o.id = u.oficina_id", leer=True)
+    return {f["id"]: f for f in filas}
+
+
+def anotar_pago(usuario_id: int, mensual_usd: float | None):
+    """Polar avisó un cobro de esta cuenta (order.paid, renovaciones incluidas): la fecha y lo que deja al mes."""
+    if mensual_usd is None:
+        _ejecutar("UPDATE usuarios SET ultimo_pago = %s WHERE id = %s", (int(time.time()), usuario_id))
+    else:
+        _ejecutar("UPDATE usuarios SET ultimo_pago = %s, pago_mensual_usd = %s WHERE id = %s",
+                  (int(time.time()), float(mensual_usd), usuario_id))
+
+
+def poner_no_contactar(usuario_id: int, no_contactar: bool):
+    """Pidió que no le escriban más (Ley 172-13). Lo marca el administrador; la API de seguimiento lo pasa tal cual."""
+    _ejecutar("UPDATE usuarios SET no_contactar = %s WHERE id = %s", (bool(no_contactar), usuario_id))
 
 
 def cambiar_activo(usuario_id: int, activo: bool):
@@ -674,9 +714,10 @@ def _usuario_libre(base: str) -> str:
     return nombre
 
 
-def entrar_con_google(email: str, nombre: str = "", verificado: bool = False, origen: str = ""):
+def entrar_con_google(email: str, nombre: str = "", verificado: bool = False, origen: str = "",
+                      anuncio: bool = False):
     """Entra con la cuenta de Google; la primera vez la registra en plan "prueba", con el canal por el que llegó
-    («origen»: instagram, google, whatsapp…; solo al crearla, nunca después).
+    («origen»: instagram, google, whatsapp…) y si llegó por un anuncio («anuncio»), solo al crearla, nunca después.
     Devuelve (usuario, token); si no puede entrar, ValueError con el motivo. El usuario trae «es_nuevo»: True solo
     cuando esta entrada acaba de crear la cuenta."""
     email = (email or "").strip().lower()
@@ -688,10 +729,10 @@ def entrar_con_google(email: str, nombre: str = "", verificado: bool = False, or
     es_nuevo = not filas
     if not filas:
         # clave vacía: estas cuentas no pueden entrar con contraseña, solo con Google
-        _ejecutar("INSERT INTO usuarios (usuario, nombre, clave, email, plan, prueba_hasta, plantillas, origen) "
-                  "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        _ejecutar("INSERT INTO usuarios (usuario, nombre, clave, email, plan, prueba_hasta, plantillas, origen, "
+                  "vino_de_anuncio) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                   (_usuario_libre(email.split("@")[0]), (nombre or "").strip(), "", email, "prueba",
-                   int(time.time()) + DIAS_PRUEBA * 86400, False, (origen or "")[:60] or None))
+                   int(time.time()) + DIAS_PRUEBA * 86400, False, (origen or "")[:60] or None, bool(anuncio)))
         filas = _ejecutar(f"{_CUENTA} WHERE lower(u.email) = %s", (email,), leer=True)
     motivo = _bloqueo(filas[0])
     if motivo and not por_pagar(filas[0]):

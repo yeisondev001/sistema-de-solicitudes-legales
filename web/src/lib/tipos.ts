@@ -198,6 +198,8 @@ export interface Usuario {
   /** en prueba gratis: los días que le quedan (0 = venció hoy, negativo = ya venció hace tantos días); vacío si no está en prueba */
   dias_prueba?: number | null
   estado?: 'prueba' | 'prueba_vencida' | 'aspirante' | 'abogado' | 'beta' | 'vencido' | 'inactivo'
+  /** pidió que no le escriban más (Ley 172-13); lo marca el administrador */
+  no_contactar?: boolean
 }
 
 /** Los números de arriba del panel de administración */
