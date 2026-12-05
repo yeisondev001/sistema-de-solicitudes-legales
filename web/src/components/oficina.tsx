@@ -158,24 +158,27 @@ function Cuenta({ abrirApariencia }: { abrirApariencia: () => void }) {
         >
           Recibir promociones
         </DropdownMenuCheckboxItem>
-        {/* Ley 172-13: las cookies de publicidad (Meta) solo con su permiso, y las puede quitar cuando quiera */}
-        <DropdownMenuCheckboxItem
-          checked={perfil.consentimiento_ads === true}
-          onSelect={(ev) => ev.preventDefault()}
-          onCheckedChange={(acepta) => {
-            api
-              .post<Perfil>('/api/consentimiento-ads', { acepta })
-              .then((p) => {
-                cambiarPerfil(p)
-                aplicarConsentimientoAds(acepta)
-                toast.success(acepta ? 'Medimos los anuncios con Meta.' : 'Ya no se manda nada a Meta.')
-              })
-              .catch(() => toast.error('No se pudo guardar. Intente en un momento.'))
-          }}
-          className="h-10 text-[0.95rem]"
-        >
-          Cookies de publicidad
-        </DropdownMenuCheckboxItem>
+        {/* Ley 172-13: las cookies de publicidad (Meta) solo con su permiso, y las puede quitar cuando quiera. Cada abogado
+            decide por su cuenta; el administrador no la ve, porque su cuenta nunca se mide (App.tsx) */}
+        {!perfil.es_admin && (
+          <DropdownMenuCheckboxItem
+            checked={perfil.consentimiento_ads === true}
+            onSelect={(ev) => ev.preventDefault()}
+            onCheckedChange={(acepta) => {
+              api
+                .post<Perfil>('/api/consentimiento-ads', { acepta })
+                .then((p) => {
+                  cambiarPerfil(p)
+                  aplicarConsentimientoAds(acepta)
+                  toast.success(acepta ? 'Medimos los anuncios con Meta.' : 'Ya no se manda nada a Meta.')
+                })
+                .catch(() => toast.error('No se pudo guardar. Intente en un momento.'))
+            }}
+            className="h-10 text-[0.95rem]"
+          >
+            Cookies de publicidad
+          </DropdownMenuCheckboxItem>
+        )}
         {perfil.es_admin && (
           <DropdownMenuItem onSelect={() => navegar('/usuarios')} className="h-10 text-[0.95rem]">
             <Users /> Administrar usuarios

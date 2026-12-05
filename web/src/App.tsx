@@ -81,6 +81,8 @@ export default function App() {
   // fecha, la primera vez que entra. Desde ahí manda la cuenta (la casilla del menú); si dijo que no, el Pixel se detiene
   useEffect(() => {
     if (!perfil) return
+    // el administrador es el dueño, no un abogado que llegó por un anuncio: su cuenta nunca se mide (y no ve la casilla)
+    if (perfil.es_admin) return detenerPixel()
     if (perfil.consentimiento_ads === null) {
       const d = decision()
       if (d === null) return
