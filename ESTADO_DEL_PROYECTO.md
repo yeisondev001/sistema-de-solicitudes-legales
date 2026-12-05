@@ -62,6 +62,15 @@ El primer usuario real es un abogado del área **Inmobiliario (Tierras)**, que e
 - **Planes:** todos menos el Básico (`servidor.con_expedientes`, 403 con aviso para pasar al plan Abogado). En la página pública el Básico dice que no los trae.
 - **Escritorio:** la tarjeta **Esta semana** (las fechas de los próximos 7 días); las cuentas con plantillas siguen viendo además las audiencias del historial de reportes.
 - **Topes:** 2.000 expedientes y 5.000 fechas por oficina o abogado (la base gratis es chica).
+- **La agenda en el calendario del celular (`calendario.py`, 5 dic):** en la Agenda, «Pasarla a su calendario» (`components/conectar-calendario.tsx`) le da a cada abogado un enlace secreto suyo, `/api/calendario/<clave>.ics` (`usuarios.calendario`, 32 bytes al azar; `cuentas.clave_calendario`). Se suscribe una vez y su calendario lo vuelve a leer solo:
+  - **Google Calendar:** el botón copia el enlace y abre «Agregar calendario → Desde URL» (`calendar.google.com/calendar/u/0/r/settings/addbyurl`); se hace desde una computadora (la app del celular no tiene esa opción) y después sale en el celular.
+  - **iPhone o Mac:** `webcal://…` abre «Suscribirse».
+  - **Outlook u otro:** copiar el enlace (no hay enlace directo documentado para Outlook).
+  - Es de **una sola vía** y **tarda**: Google y Outlook lo leen cuando quieren (horas, hasta un día; el .ics pide cada hora, pero Google no hace caso). La ventana lo dice, y cada fecha dice «Se cambia en Papiniano».
+  - Van las fechas desde 180 días atrás. Sin hora = todo el día; con hora, una hora (la agenda no guarda cuándo termina); hora de RD (UTC−4) pasada a UTC. En una oficina, `?mias=1` trae solo las que lleva él (la ventana lo elige; por defecto, las suyas).
+  - **Se sigue leyendo aunque la prueba o el plan terminen** (solo una cuenta desactivada da 404): borrarle a un abogado sus audiencias del celular por no pagar a tiempo le puede costar una audiencia, y fechas nuevas no puede agregar sin plan.
+  - **Sin el bloqueo por intentos fallidos:** los pedidos salen de las mismas direcciones de Google para miles de personas, y un enlace viejo pidiéndose a cada rato bloquearía a los demás. La clave larga es la protección.
+  - **Ley 172-13:** allá se ve el título, la hora, el lugar, el cliente del expediente y las notas; la ventana lo dice. «Cambiar el enlace» hace uno nuevo y el anterior deja de servir.
 - **Falta:** que Papiniano calcule los plazos (por ejemplo, un mes para apelar), con reglas en el código como las prestaciones; avisos por correo de lo que vence.
 
 ## Cómo funciona la jurisprudencia

@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from pydantic import BaseModel
 
 import blog
+import calendario
 import cuentas
 import expedientes
 import historial
@@ -1714,6 +1715,42 @@ def fecha_cambiar(fecha_id: int, datos: DatosFecha, u=Depends(con_expedientes)):
 def fecha_borrar(fecha_id: int, u=Depends(con_expedientes)):
     _caso(lambda: expedientes.borrar_fecha(u, fecha_id))
     return {"ok": True}
+
+
+# ── SU AGENDA EN EL CALENDARIO DEL CELULAR (calendario.py) ──
+CALENDARIO_DIAS_ATRAS = 180   # lo que ya pasó también se ve allá, hasta seis meses atrás
+
+
+class CambioCalendario(BaseModel):
+    cambiar: bool = False
+
+
+@app.post("/api/calendario")
+def calendario_enlace(datos: CambioCalendario, u=Depends(con_expedientes)):
+    """El enlace secreto de su agenda, para suscribirse desde Google Calendar, el iPhone o Outlook. Con «cambiar», uno
+    nuevo: el anterior deja de servir."""
+    clave = cuentas.clave_calendario(u["id"], datos.cambiar)
+    return {"enlace": f"{_origen()}/api/calendario/{clave}.ics"}
+
+
+@app.get("/api/calendario/{clave}.ics")
+def calendario_ics(clave: str, mias: str = ""):
+    """La agenda como calendario .ics. Lo piden los servidores de Google, Apple o Microsoft sin sesión: la clave (32
+    bytes al azar) es la llave. Sin el bloqueo por intentos fallidos de la entrada: esos pedidos salen de las mismas
+    direcciones de Google para miles de personas, y un enlace viejo que siga pidiéndose dejaría sin calendario a otros.
+    En una oficina, «mias=1» trae solo las que lleva él."""
+    try:
+        u = cuentas.usuario_de_calendario(clave)
+    except Exception:
+        raise HTTPException(503, "No se pudo conectar con la base de datos.")
+    if not u:
+        raise HTTPException(404, "No existe.")
+    desde = (expedientes.hoy() - timedelta(days=CALENDARIO_DIAS_ATRAS)).isoformat()
+    fechas = expedientes.agenda(u, desde, "9999-12-31")
+    if mias == "1" and u["oficina"]:
+        fechas = [f for f in fechas if (f["responsable"] or {}).get("id") == u["id"]]
+    return Response(calendario.ics(fechas, f"{_origen()}/agenda"), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'inline; filename="papiniano.ics"'})
 
 
 # ── PANTALLAS ────────────────────────────────────

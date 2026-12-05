@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarArrowUp, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { DialogoFecha, RenglonFecha, SinExpedientes, aBorrador, fechaNueva, type BorradorFecha } from '@/components/agenda'
 import { Cargando } from '@/components/cargando'
+import { ConectarCalendario } from '@/components/conectar-calendario'
 import { TituloSala } from '@/components/oficina'
 import { Button } from '@/components/ui/button'
 import { api, type ErrorApi } from '@/lib/api'
@@ -47,6 +48,9 @@ export default function Agenda() {
   const [mias, setMias] = useState(false)
   const [expedientes, setExpedientes] = useState<ExpedienteResumen[]>([])
   const [editando, setEditando] = useState<BorradorFecha | null>(null)
+  // la ventana para ver la agenda en el calendario de su celular (Google, iPhone, Outlook)
+  const [conectando, setConectando] = useState(false)
+  const dejarDeConectar = useCallback(() => setConectando(false), [])
 
   const cargar = useCallback(() => {
     if (!perfil.propios) return
@@ -112,6 +116,10 @@ export default function Agenda() {
               ))}
             </div>
           )}
+          {/* en el celular va después de «Nueva fecha», que es lo que más se usa */}
+          <Button variant="outline" size="grande" className="border-regla max-sm:order-last" onClick={() => setConectando(true)}>
+            <CalendarArrowUp /> Pasarla a su calendario
+          </Button>
           <Button size="grande" onClick={() => setEditando(fechaNueva(dia && diasPara(dia) >= 0 ? dia : hoy))}>
             <Plus /> Nueva fecha
           </Button>
@@ -203,6 +211,7 @@ export default function Agenda() {
           }}
         />
       )}
+      {conectando && <ConectarCalendario alCerrar={dejarDeConectar} />}
     </div>
   )
 }

@@ -216,6 +216,9 @@ _MIGRACIONES = {
         # el último cobro que avisó Polar y cuánto deja al mes (el anual entre 12): así se sabe quién paga de verdad
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ultimo_pago BIGINT",
         "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS pago_mensual_usd DOUBLE PRECISION",
+        # la clave secreta del enlace de su agenda para el calendario del celular (calendario.py, 5 dic)
+        "ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS calendario TEXT",
+        "CREATE UNIQUE INDEX IF NOT EXISTS usuarios_calendario ON usuarios (calendario)",
     ],
     "sqlite": [
         "ALTER TABLE usuarios ADD COLUMN email TEXT",
@@ -326,6 +329,8 @@ _MIGRACIONES = {
         "ALTER TABLE usuarios ADD COLUMN no_contactar INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE usuarios ADD COLUMN ultimo_pago INTEGER",
         "ALTER TABLE usuarios ADD COLUMN pago_mensual_usd REAL",
+        "ALTER TABLE usuarios ADD COLUMN calendario TEXT",
+        "CREATE UNIQUE INDEX IF NOT EXISTS usuarios_calendario ON usuarios (calendario)",
     ],
 }
 _tablas_listas = False
@@ -835,6 +840,33 @@ def usuario_de_sesion(token: str, para_pagar: bool = False):
 def cerrar_sesion(token: str):
     if token:
         _ejecutar("DELETE FROM sesiones WHERE token = %s", (token,))
+
+
+# ── Su agenda en el calendario del celular (calendario.py) ──
+def clave_calendario(usuario_id: int, cambiar: bool = False) -> str:
+    """La clave secreta del enlace de su agenda: se crea la primera vez que la pide. Con «cambiar», una nueva: el
+    enlace anterior deja de servir (lo compartió por error) y tiene que conectar su calendario otra vez."""
+    if not cambiar:
+        filas = _ejecutar("SELECT calendario FROM usuarios WHERE id = %s", (usuario_id,), leer=True)
+        if filas and filas[0]["calendario"]:
+            return filas[0]["calendario"]
+    clave = secrets.token_urlsafe(32)
+    _ejecutar("UPDATE usuarios SET calendario = %s WHERE id = %s", (clave, usuario_id))
+    return clave
+
+
+def usuario_de_calendario(clave: str):
+    """La cuenta dueña de ese enlace de calendario, o None. Sirve mientras la cuenta no esté desactivada, aunque la
+    prueba o el plan hayan terminado: borrarle las audiencias del celular a un abogado porque no pagó a tiempo le
+    puede costar una audiencia. Fechas nuevas no puede agregar sin plan, así que no se lleva nada gratis."""
+    if not clave or len(clave) < 32:
+        return None
+    filas = _ejecutar(
+        "SELECT u.*, o.nombre AS oficina_nombre, o.plan AS oficina_plan, o.dueno_id AS oficina_dueno "
+        "FROM usuarios u LEFT JOIN oficinas o ON o.id = u.oficina_id WHERE u.calendario = %s", (clave,), leer=True)
+    if not filas or not filas[0]["activo"]:
+        return None
+    return _limpio(filas[0])
 
 
 # ── Conversaciones del asistente ─────────────────
