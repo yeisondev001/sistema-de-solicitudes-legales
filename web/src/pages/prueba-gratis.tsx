@@ -358,12 +358,13 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
 /**
  * Lo que dicen los colegas, en un carrusel que se mueve solo (en el celular y en la computadora): un testimonio a la
  * vista, todos del mismo alto, y debajo las flechas y un punto por testimonio (el del que se ve, alargado y en vino).
- * Pasa al siguiente cada 6 s mientras está en pantalla, y después del último vuelve al primero. Si la persona lo pasa
- * ella (con el dedo, las flechas o los puntos), espera un rato para dejarla leer y sigue solo.
+ * Pasa al siguiente cada 6 s mientras está en pantalla, y después del último vuelve al primero. Con el mouse encima se
+ * queda quieto (para leerlo) y sigue al quitarlo. Si la persona lo pasa ella (con el dedo, las flechas o los puntos),
+ * espera un rato para dejarla leer y sigue solo.
  */
 function Testimonios() {
   const total = TESTIMONIOS.length
-  const { lista, actual, ir, esperar, gestos } = useCarrusel(total)
+  const { lista, actual, ir, esperar, gestos, mouse } = useCarrusel(total)
   const tocar = (i: number) => {
     esperar()
     ir((i + total) % total)
@@ -371,7 +372,7 @@ function Testimonios() {
   return (
     <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-5 md:space-y-9')}>
       <Encabezado antetitulo="LO QUE DICEN LOS ABOGADOS" titulo="Colegas que ya lo usaron." />
-      <div className="space-y-3 md:max-w-[760px]">
+      <div className="space-y-3 md:max-w-[760px]" {...mouse}>
         <div
           ref={lista}
           role="region"
@@ -449,7 +450,8 @@ const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').match
  * El carrusel sobre el desplazamiento de lado del navegador (sin librerías: la página de los anuncios tiene que abrir
  * rápido): cuál se ve sale de cuánto se desplazó, e `ir` lo lleva a uno. Pasa solo mientras está en pantalla; con la
  * preferencia de «reducir movimiento» también pasa, pero salta sin deslizarse. `esperar` lo deja quieto un rato (la
- * persona lo está pasando ella).
+ * persona lo está pasando ella) y `mouse` lo deja quieto mientras el mouse está encima (solo el mouse: en el celular,
+ * un toque dejaría «encima» pegado hasta tocar en otro lado).
  *
  * Bajar la página con el dedo o la rueda del mouse encima del carrusel no cuenta como tocarlo: solo un gesto de lado.
  * (Antes cualquier toque lo dejaba quieto para siempre, y como casi todos bajan con el dedo encima, no se movía.)
@@ -460,6 +462,7 @@ function useCarrusel(total: number) {
   const [actual, setActual] = useState(0)
   const [aLaVista, setALaVista] = useState(false)
   const [tocado, setTocado] = useState(0)   // cuándo lo pasó la persona por última vez
+  const [encima, setEncima] = useState(false)   // el mouse está encima
 
   // lo que avanza el desplazamiento de un testimonio al siguiente (su ancho más el espacio entre los dos)
   const paso = (l: HTMLElement) => {
@@ -482,11 +485,11 @@ function useCarrusel(total: number) {
   }, [])
 
   useEffect(() => {
-    if (!aLaVista) return
+    if (!aLaVista || encima) return
     const espera = Math.max(PASA_CADA_MS, tocado + ESPERA_SI_LO_TOCA_MS - Date.now())
     const t = setTimeout(() => ir((actual + 1) % total), espera)
     return () => clearTimeout(t)
-  }, [aLaVista, actual, tocado, total, ir])
+  }, [aLaVista, encima, actual, tocado, total, ir])
 
   const gestos = {
     onScroll: () => {
@@ -511,7 +514,12 @@ function useCarrusel(total: number) {
     },
   }
 
-  return { lista, actual, ir, esperar, gestos }
+  const mouse = {
+    onPointerEnter: (e: React.PointerEvent) => e.pointerType === 'mouse' && setEncima(true),
+    onPointerLeave: (e: React.PointerEvent) => e.pointerType === 'mouse' && setEncima(false),
+  }
+
+  return { lista, actual, ir, esperar, gestos, mouse }
 }
 
 function Encabezado({ antetitulo, titulo, claro = false }: { antetitulo: string; titulo: string; claro?: boolean }) {
