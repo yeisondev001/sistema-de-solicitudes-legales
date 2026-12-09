@@ -102,6 +102,17 @@ export function agrupar(datos: string[]): [string, string[]][] {
 /** «NOMBRE DEL SOLICITANTE» → «Nombre del solicitante», para la etiqueta del campo */
 export const etiqueta = (espacio: string) => espacio.charAt(0) + espacio.slice(1).toLowerCase()
 
+// «hazme un escrito», «redácteme una demanda…», «necesito una instancia…»: el abogado pide un escrito.
+// Solo abre la hoja al lado mientras llega la respuesta: quien decide si escribe (o si ofrece modelos) es el servidor.
+// «hacer» solo no cuenta: «¿qué debo hacer si me notificaron una demanda?» es una consulta, no un pedido.
+const VERBO_ESCRITO = String.raw`(?:h[aá]z(?:me|nos)?|h[aá]ga(?:me|nos)?|hacerme|red[aá]ct[a-záéíóú]*|escr[ií]b[ae](?:me|nos)|prep[aá]r[ae](?:me|nos)|elab[oó]r[ae](?:me|nos)?)`
+const PIEZA_ESCRITO = String.raw`(?:escrito|instancia|demanda|recurso|contrato|carta|acto|conclusiones|querella|denuncia|solicitud|poder|acuerdo|intimaci[oó]n|memorial|r[eé]plica|emplazamiento|inventario|documento)`
+const PIDE_ESCRITO = [
+  new RegExp(String.raw`(?:^|[^a-záéíóúñ])${VERBO_ESCRITO}(?![a-záéíóúñ]).{0,60}?(?:^|[^a-záéíóúñ])${PIEZA_ESCRITO}(?![a-záéíóúñ])`, 'i'),
+  new RegExp(String.raw`(?:^|[^a-záéíóúñ])(?:quiero|necesito|ocupo)\s+(?:un|una|el|la)\s+${PIEZA_ESCRITO}(?![a-záéíóúñ])`, 'i'),
+]
+export const pideEscrito = (q: string) => PIDE_ESCRITO.some((r) => r.test(q))
+
 /** El título del escrito para la barra: «Instancia en solicitud de…» (como el nombre del archivo) */
 export function titulo(texto: string) {
   const primero = parrafos(texto)[0]

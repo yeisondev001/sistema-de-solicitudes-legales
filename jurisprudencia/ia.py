@@ -54,7 +54,14 @@ _SISTEMA = (
     "5. Solo si ninguna fuente trata ni la regla general ni un caso parecido, dilo en una o dos oraciones y sugiere cómo seguir (decirlo con otras "
     "palabras o subir sus propios documentos), sin las secciones 2, 3 y 4.\n\n"
     "Reglas: nunca inventes sentencias, números, fechas, artículos ni citas; [n] solo para lo que está en "
-    "la fuente n. Si mencionas una ley o un artículo que no está en las fuentes, advierte que hay que "
+    "la fuente n. Las comillas son solo para copiar palabras exactas de la fuente que citas, tal como están "
+    "en ella (puedes saltarte un pedazo con «…»); si no las copias exactas, di la idea con tus palabras y sin "
+    "comillas. Nunca le atribuyas a una fuente los hechos o datos que trae la pregunta (personas, montos, "
+    "objetos, lugares, lo que pasó en su caso): si la fuente no los menciona, no digas que los trató; para "
+    "relacionarlos con la fuente, dilo aparte como análisis tuyo («en su caso…»). En una sentencia, distingue lo "
+    "que alegó una parte (el recurrente, el imputado, el Ministerio Público, la defensa) de lo que decidió el "
+    "tribunal: no presentes un alegato como si fuera el criterio de la Corte; si no está claro quién lo dice, "
+    "dilo. Si mencionas una ley o un artículo que no está en las fuentes, advierte que hay que "
     "verificarlo. Cálculos (prestaciones, plazos, montos): usa solo los días, escalas y fórmulas que dice "
     "el artículo de las fuentes según el tiempo y los datos del caso, muestra la operación paso a paso y cita "
     "el artículo [n]; si el artículo no está en las fuentes no pongas cifras de memoria: di qué artículo hay "
@@ -187,7 +194,7 @@ _NORMAS_DISPONIBLES = _normas_disponibles()
 
 
 # por si la IA que prepara la búsqueda no contesta: «redácteme una instancia…», «quítele el segundo atendido»
-_PIDE_ESCRITO = re.compile(r"\b(red[aá]ct|prep[aá]r|elab[oó]r|h[aá]g|escr[ií]b|arm[ae])\w*\b.{0,60}\b(instancia|"
+_PIDE_ESCRITO = re.compile(r"\b(red[aá]ct|prep[aá]r|elab[oó]r|h[aá]g|h[aá]z(?:me|nos|lo)?\b|escr[ií]b|arm[ae])\w*\b.{0,60}\b(instancia|"
                            r"solicitud|escrito|demanda|recurso|conclusiones|carta|contrato|acto|poder|intimaci|"
                            r"querella|documento|borrador|modelo)", re.I)
 _CAMBIA_ESCRITO = re.compile(r"^\s*(qu[ií]t|p[oó]n|cambi|agreg|añad|corrig|elimin|borr|sustitu|reemplaz|acort|"
@@ -320,6 +327,163 @@ def sin_latex(texto: str) -> str:
     return re.sub(r"(?<=\S)[ \t]{2,}", " ", texto)   # sin tocar la sangría de las listas
 
 
+# ── Citas y hechos que no salen de las fuentes ─────
+# Dos fallos reales: la IA puso entre comillas, citando un libro [5], una frase que el libro no dice; y le
+# atribuyó a una sentencia [5] los hechos de la pregunta del abogado («dinero para meriendas y helados»).
+# Se revisa cada oración que cita [n]: lo que va entre comillas tiene que estar tal cual en la fuente n
+# (sin importar tildes, mayúsculas ni signos, y se puede cortar con «…»), y las palabras propias del caso
+# que vienen de la pregunta tienen que salir de la fuente n.
+_COMILLAS = re.compile(r"«((?:(?!\n\n)[^«»])+)»|“((?:(?!\n\n)[^“”])+)”|\"([^\"\n]+)\"")
+_CITA_N = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+_FIN_ORACION = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][»”\"]))\s+(?=[A-ZÁÉÍÓÚÑ¿¡«“\"*(\-])")
+_ELIPSIS = re.compile(r"\.\.\.|…")
+PALABRAS_CITA = 2           # menos de esto entre comillas es un término («autoridad»), no una cita
+PALABRAS_CITA_ESCRITO = 6   # en el escrito, «EL VENDEDOR» o «LA PARTE DEMANDANTE» no son citas
+MAX_PALABRAS_AVISO = 8      # palabras de la pregunta que se nombran en un aviso
+# la oración aplica la fuente al caso del abogado o dice que la fuente no trata el dato: no se le atribuye nada
+_SU_CASO = re.compile(r"\bsu\s+(?:caso|cliente|representad[oa]|patrocinad[oa])\b|\busted\b|\bpor\s+analog[ií]a\b|"
+                      r"\bno\s+(?:se\s+)?(?:\w+\s+)?(?:trata|menciona|habla|aborda|analiza|contempla|refiere)\b",
+                      re.I)
+# palabras de la pregunta que no son hechos del caso: las de cualquier consulta jurídica (sin tildes)
+_PALABRAS_COMUNES = set("""
+abogado abogada acerca acusacion acusado acusada acuerdo ademas agresion alguien alguna alguno algunos aplica
+aplicable aplicacion aplicar apelacion articulo articulos aunque autoridad caracter casacion codigo conforme
+considera considerado considerar considerando contra cliente clientes condena condenado condenada criterio
+cuando cualquier deberia debido declaracion defensa delito delitos demanda demandado demandante derecho derechos
+desde despues dispone durante ejemplo entonces establece estaba estaban existe existen fiscal hechos imputado
+imputada infraccion juridica juridico jurisprudencia juzgado laboral mediante ministerio necesito ningun ninguna
+ninguno normas penal persona personas plazo plazos podria podrian porque posible pregunta presunto presunta
+presuntamente prision procede procedente proceso procesado prueba pruebas publico quiero realmente recurso
+recurrente relacion respecto responsabilidad sancion sentencia sentencias sexual siempre siendo situacion sobre
+solamente suprema supuesto supuesta supuestamente tambien tenemos tenian testigo testigos tiempo tienen
+tribunal tribunales usted ustedes victima victimas violacion
+""".split())
+
+
+def _plano(texto: str) -> str:
+    """Solo letras y números, sin tildes ni espacios: para buscar una cita sin importar cómo se escribió."""
+    return re.sub(r"[^a-z0-9]", "", _sin_tildes(_CITA_N.sub(" ", texto)))
+
+
+def _palabras(texto: str) -> list:
+    return re.findall(r"[a-záéíóúüñ]+", texto.lower())
+
+
+def _raices(texto: str) -> set:
+    """Las seis primeras letras de cada palabra larga: «merienda» y «meriendas» cuentan como la misma."""
+    return {_sin_tildes(p)[:6] for p in _palabras(texto) if len(_sin_tildes(p)) >= 6}
+
+
+def _cita_textual(fragmento: str, texto: str) -> bool:
+    """¿Está el fragmento tal cual en el texto? Cada pedazo entre «…» tiene que aparecer, en orden."""
+    plano, desde = _plano(texto), 0
+    for pedazo in (_plano(p) for p in _ELIPSIS.split(fragmento)):
+        if not pedazo:
+            continue
+        i = plano.find(pedazo, desde)
+        if i < 0:
+            return False
+        desde = i + len(pedazo)
+    return True
+
+
+def _numeros_citados(texto: str, total: int) -> list:
+    nums = (int(n) for grupo in _CITA_N.findall(texto) for n in grupo.split(","))
+    return list(dict.fromkeys(n for n in nums if 1 <= n <= total))
+
+
+def _oraciones(texto: str) -> list:
+    """(inicio, fin) de cada oración, sin cortar dentro de unas comillas ni pasar de una línea a otra."""
+    tapado = _COMILLAS.sub(lambda m: m.group(0)[0] + re.sub(r"[.!?\n]", " ", m.group(0)[1:-1]) + m.group(0)[-1],
+                           texto)
+    salida = []
+    for linea in re.finditer(r"[^\n]+", tapado):
+        inicio = linea.start()
+        for corte in _FIN_ORACION.finditer(linea.group(0)):
+            salida.append((inicio, linea.start() + corte.start()))
+            inicio = linea.start() + corte.end()
+        salida.append((inicio, linea.end()))
+    return [(a, b) for a, b in salida if texto[a:b].strip()]
+
+
+def _lista(palabras: list) -> str:
+    return ", ".join(f"«{p}»" for p in palabras)
+
+
+def _en_fuentes(nums: list) -> str:
+    return ("la fuente " if len(nums) == 1 else "las fuentes ") + ", ".join(f"[{n}]" for n in nums)
+
+
+def revisar_citas(texto: str, textos: list, pregunta: str = "") -> tuple:
+    """Revisa las oraciones que citan [n] contra el texto de la fuente n (textos[n-1]).
+    Devuelve (texto sin las comillas de las citas que no son textuales, avisos para poner al final).
+    `pregunta`: lo que escribió el abogado (sus hechos), para ver si se le atribuyen a una fuente."""
+    total, avisos, malas, hechos = len(textos), [], [], {}
+    raices_pregunta = _raices(pregunta) if pregunta else set()
+    quitar = []   # (inicio, fin, texto sin comillas)
+    lineas = [(m.start(), m.end(), _numeros_citados(m.group(0), total)) for m in re.finditer(r"[^\n]+", texto)]
+    for a, b in _oraciones(texto):
+        oracion = texto[a:b]
+        nums = _numeros_citados(oracion, total)
+        # unas comillas sin [n] en su oración se revisan contra las fuentes que cita su línea
+        nums_cita = nums or next((n for i, f, n in lineas if i <= a < f), [])
+        for m in _COMILLAS.finditer(oracion):
+            fragmento = next(g for g in m.groups() if g is not None)
+            if not nums_cita or len(_palabras(fragmento)) < PALABRAS_CITA:
+                continue
+            if any(_cita_textual(fragmento, textos[n - 1]) for n in nums_cita):
+                continue
+            limpio = re.sub(r"[«»“”\"]", "", fragmento).strip()
+            quitar.append((a + m.start(), a + m.end(), limpio))
+            malas.append((limpio, nums_cita))
+        if not nums or not raices_pregunta or _SU_CASO.search(oracion):
+            continue
+        # palabras propias del caso: vienen de la pregunta y no de la fuente que se cita
+        en_fuente = set().union(*(_raices(textos[n - 1]) for n in nums))
+        for p in _palabras(_CITA_N.sub(" ", oracion)):
+            raiz = _sin_tildes(p)[:6]
+            if (len(_sin_tildes(p)) >= 6 and _sin_tildes(p) not in _PALABRAS_COMUNES and raiz in raices_pregunta
+                    and raiz not in en_fuente):
+                hechos.setdefault(tuple(nums), {}).setdefault(raiz, p)
+    for inicio, fin, limpio in sorted(quitar, reverse=True):
+        texto = texto[:inicio] + limpio + texto[fin:]
+    if malas:
+        corto = lambda f: f if len(f) <= 140 else f[:137].rstrip() + "…"
+        if len(malas) == 1:
+            f, nums = malas[0]
+            avisos.append(f"> ⚠️ **Verifique esta cita:** «{corto(f)}» no aparece tal cual en {_en_fuentes(nums)}. "
+                          "Le quité las comillas porque puede no ser textual.")
+        else:
+            avisos.append("> ⚠️ **Verifique estas citas:** "
+                          + "; ".join(f"«{corto(f)}» {' '.join(f'[{n}]' for n in nums)}" for f, nums in malas)
+                          + ". No aparecen tal cual en las fuentes; les quité las comillas porque pueden no ser textuales.")
+    ya_avisadas = _raices(" ".join(f for f, _ in malas))   # no se repite lo que ya dice el aviso de la cita
+    for nums, palabras in hechos.items():
+        lista = [p for raiz, p in palabras.items() if raiz not in ya_avisadas][:MAX_PALABRAS_AVISO]
+        if not lista:
+            continue
+        verbo = "no aparece" if len(lista) == 1 else "no aparecen"
+        avisos.append(f"> ⚠️ **Verifique:** {_lista(lista)} {verbo} en {_en_fuentes(list(nums))}; "
+                      "puede ser un dato de su consulta y no de la fuente.")
+    return texto, avisos
+
+
+def _lo_que_dijo_el_abogado(pregunta: str, historial: list = None) -> str:
+    """La pregunta y los mensajes anteriores del abogado: ahí están los hechos de su caso."""
+    return "\n".join([pregunta or ""] + [t["texto"] for t in (historial or [])[-TURNOS_DE_MEMORIA:]
+                                         if t.get("rol") == "usuario"])
+
+
+def citas_sin_respaldo(texto: str, textos: list, minimo: int = PALABRAS_CITA_ESCRITO) -> list:
+    """Lo que va entre comillas (de `minimo` palabras o más) y no está tal cual en ninguno de los textos."""
+    salida = []
+    for m in _COMILLAS.finditer(texto):
+        fragmento = next(g for g in m.groups() if g is not None)
+        if len(_palabras(fragmento)) >= minimo and not any(_cita_textual(fragmento, t) for t in textos if t):
+            salida.append(re.sub(r"[«»“”\"]", "", fragmento).strip())
+    return list(dict.fromkeys(salida))
+
+
 def responder(pregunta: str, fuentes: list, referencia, historial: list = None, calculo: str = None) -> dict:
     """Redacta la respuesta con análisis y quita cualquier cita a una fuente que no exista.
     Si pone plazos que no salen de las fuentes, se le pide una vez que los corrija; si insiste, se avisa."""
@@ -354,6 +518,11 @@ def responder(pregunta: str, fuentes: list, referencia, historial: list = None, 
     # algunos modelos citan como 【1】 o 【1†fuente】: se pasan a [1]
     texto = re.sub(r"【\s*(\d+)[^】]*】", r"[\1]", texto)
     texto = sin_latex(texto)
+    # comillas que no copian la fuente y hechos de la pregunta atribuidos a una fuente: se avisa
+    texto, avisos = revisar_citas(texto, [f"{referencia(f)}\n{f['texto']}" for f in fuentes],
+                                  _lo_que_dijo_el_abogado(pregunta, historial))
+    if avisos:
+        texto = texto.rstrip() + "\n\n" + "\n\n".join(avisos)
     validas = set(range(1, len(fuentes) + 1))
     citadas = sorted({int(n) for n in re.findall(r"\[(\d+)\]", texto)} & validas)
     texto = re.sub(r"\[(\d+)\]", lambda m: m.group(0) if int(m.group(1)) in validas else "", texto)
@@ -373,7 +542,8 @@ _SISTEMA_ESCRITO = (
     "{\"mensaje\": \"...\"}   si solo te preguntan algo sobre el escrito, sin cambiarlo.\n"
     "- \"mensaje\": lo que le dices al abogado en la conversación, de 1 a 4 oraciones, tratando de usted: qué "
     "hiciste o la respuesta. Si te apoyaste en una fuente, cítala con su número entre corchetes, por ejemplo [2]. "
-    "Si faltan datos importantes para el escrito, pídelos.\n"
+    "Si faltan datos importantes para el escrito, pídelos. No le atribuyas a una fuente los hechos que te contó "
+    "el abogado, y distingue lo que alegó una parte de lo que decidió el tribunal.\n"
     "- \"escrito\": el documento completo.\n"
     "- \"cambios\": \"buscar\" es un pedazo copiado EXACTO del escrito actual (una frase o un párrafo entero, "
     "sin cambiarle nada y que aparezca una sola vez) y \"poner\" es lo que va en su lugar (\"\" para quitarlo). "
@@ -396,7 +566,10 @@ _SISTEMA_ESCRITO = (
     "[MATRÍCULA DEL ABOGADO] y [DOMICILIO PROFESIONAL DEL ABOGADO].\n"
     "- En los fundamentos usa las leyes y sentencias de las fuentes que sirven y nómbralas como en un escrito real "
     "(«el artículo 130 de la Ley 108-05 de Registro Inmobiliario», «la sentencia núm. SCJ-TS-25-1451»), sin "
-    "números entre corchetes dentro del escrito. Nunca inventes sentencias, números, fechas ni artículos. Solo "
+    "números entre corchetes dentro del escrito. Nunca inventes sentencias, números, fechas ni artículos. Entre "
+    "comillas va solo el texto exacto de una ley o una sentencia de las fuentes, copiado tal cual (puedes saltarte "
+    "un pedazo con «…»); si no lo tienes exacto, explícalo con tus palabras y sin comillas. En una sentencia, "
+    "distingue lo que alegó una parte de lo que juzgó el tribunal. Solo "
     "puedes citar los artículos y sentencias que están en las fuentes (o en el escrito actual): si hace falta una "
     "norma que no está, no la cites de memoria; deja el argumento sin el artículo y dilo en el mensaje.\n"
     "- Hoy es {fecha}. Eres una herramienta de apoyo: el abogado revisa y firma."
@@ -512,6 +685,11 @@ def escribir(pedido: str, actual: str, fuentes: list, referencia, historial: lis
     if not mensaje:
         mensaje = ("Listo, ya está el escrito." if nuevo and not actual else "Listo, hice el cambio." if nuevo
                    else "No hice cambios al escrito.")
+    textos = [f"{referencia(f)}\n{f['texto']}" for f in fuentes]
+    # el mensaje también cita fuentes [n]: las mismas revisiones que una respuesta
+    mensaje, avisos = revisar_citas(mensaje, textos, _lo_que_dijo_el_abogado(pedido, historial))
+    if avisos:
+        mensaje = mensaje.rstrip() + "\n\n" + "\n\n".join(avisos)
     if quitados:
         mensaje += ("\n\n> ⚠️ **Quité del escrito artículos que no están en la biblioteca:** "
                     + ", ".join(dict.fromkeys(quitados)) + ". Donde estaban dice [ARTÍCULO POR VERIFICAR].")
@@ -523,6 +701,16 @@ def escribir(pedido: str, actual: str, fuentes: list, referencia, historial: lis
         if dudosas:
             mensaje += ("\n\n> ⚠️ **Verifique estas cifras del escrito:** " + ", ".join(dudosas)
                         + ". No aparecen en las fuentes encontradas; pueden ser un error.")
+        # citas textuales en el escrito (de una ley o una sentencia) que no están en ningún lado: se avisa
+        inventadas = citas_sin_respaldo(nuevo, textos + [actual, _lo_que_dijo_el_abogado(pedido, historial)])
+        if inventadas:
+            lista = "; ".join(f"«{c if len(c) <= 140 else c[:137].rstrip() + '…'}»" for c in inventadas)
+            mensaje += (f"\n\n> ⚠️ **Verifique esta cita del escrito:** {lista}. No aparece tal cual en las fuentes "
+                        "encontradas: antes de presentarlo, cópiela de la ley o la sentencia, o quítele las comillas."
+                        if len(inventadas) == 1 else
+                        f"\n\n> ⚠️ **Verifique estas citas del escrito:** {lista}. No aparecen tal cual en las "
+                        "fuentes encontradas: antes de presentarlo, cópielas de la ley o la sentencia, o quíteles "
+                        "las comillas.")
     validas = set(range(1, len(fuentes) + 1))
     citadas = sorted({int(n) for n in re.findall(r"\[(\d+)\]", mensaje)} & validas)
     mensaje = re.sub(r"\[(\d+)\]", lambda m: m.group(0) if int(m.group(1)) in validas else "", mensaje)
