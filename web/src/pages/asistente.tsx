@@ -921,7 +921,7 @@ export default function Asistente() {
       <Dialog open={verOculto && Boolean(adjunto)} onOpenChange={setVerOculto}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl font-medium">Lo que se envía a la IA</DialogTitle>
+            <DialogTitle className="font-heading text-xl font-medium">Lo que se envía a Papiniano</DialogTitle>
             <DialogDescription>
               {Object.keys(adjunto?.cuenta ?? {}).length
                 ? `Oculté: ${Object.entries(adjunto?.cuenta ?? {}).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ')}. `
