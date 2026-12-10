@@ -7,6 +7,7 @@ import { TituloSala } from '@/components/oficina'
 import { Button } from '@/components/ui/button'
 import { api, type ErrorApi } from '@/lib/api'
 import { cuandoEs, diaLargo, diasPara, hoyIso, mesLargo, sumarDias } from '@/lib/fechas'
+import { useRefresco } from '@/lib/refresco'
 import { useSesion } from '@/lib/sesion'
 import type { ExpedienteResumen, Fecha } from '@/lib/tipos'
 import { cn } from '@/lib/utils'
@@ -48,15 +49,18 @@ export default function Agenda() {
   const [expedientes, setExpedientes] = useState<ExpedienteResumen[]>([])
   const [editando, setEditando] = useState<BorradorFecha | null>(null)
 
-  const cargar = useCallback(() => {
+  // silencioso: al refrescar solo no se muestra ningún error (si no hay internet un minuto, no pasa nada)
+  const cargar = useCallback((silencioso = false) => {
     if (!perfil.propios) return
     api.get<Fecha[]>(`/api/agenda?desde=${hoy}&hasta=${sumarDias(hoy, PROXIMOS_DIAS)}`).then(setProximas).catch((e: ErrorApi) => {
+      if (silencioso) return
       toast.error(e.message)
       setProximas([])
     })
     api.get<Fecha[]>(`/api/agenda?desde=${mes}&hasta=${finDeMes(mes)}`).then(setDelMes).catch(() => {})
   }, [hoy, mes, perfil.propios])
-  useEffect(cargar, [cargar])
+  useEffect(() => cargar(), [cargar])
+  useRefresco(() => cargar(true))
   useEffect(() => {
     if (perfil.propios) api.get<ExpedienteResumen[]>('/api/expedientes').then(setExpedientes).catch(() => {})
   }, [perfil.propios])

@@ -266,9 +266,32 @@ export interface ExpedienteResumen {
 }
 
 /** Un expediente por dentro: sus fechas, y las conversaciones y documentos que el abogado guardó en él */
+/** Una fecha que Papiniano puso en la agenda al leer un reporte de audiencia */
+export interface FechaPuesta {
+  id: number
+  tipo: TipoFecha
+  titulo: string
+  fecha: string
+  hora: string
+  /** un plazo contado en días: hay que confirmar cómo se cuenta */
+  verificar: boolean
+}
+
+/** Lo que pasó en una audiencia, guardado en el expediente */
+export interface ReporteAudiencia {
+  id: number
+  texto: string
+  resumen: string
+  pendientes: string[]
+  fechas: FechaPuesta[]
+  creado: number
+  autor?: string
+}
+
 export interface Expediente extends Omit<ExpedienteResumen, 'proxima'> {
   notas: string
   fechas: Fecha[]
+  reportes: ReporteAudiencia[]
   conversaciones: { id: number; titulo: string; actualizada: number; con_escrito: boolean }[]
   documentos: { id: number; nombre: string }[]
 }

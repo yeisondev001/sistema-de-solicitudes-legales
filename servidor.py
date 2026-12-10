@@ -23,6 +23,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, R
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
+import audiencia
 import blog
 import cuentas
 import expedientes
@@ -691,7 +692,7 @@ def _responder(q: str, historial_chat: list, u: dict, avance, escrito: str = "",
     if plan["tipo"] == "seguimiento" and anteriores:
         fuentes = anteriores   # "explíquelo más simple": las mismas sentencias
     else:
-        avance("Buscando en las sentencias…")
+        avance("Buscando en las leyes y sentencias…")
         try:
             fuentes = juris_buscar.buscar(plan["busquedas"] or [plan["consulta"]], u["id"],
                                           limite=juris_ia.MAX_FUENTES, pregunta=plan["consulta"])
@@ -710,7 +711,7 @@ def _responder(q: str, historial_chat: list, u: dict, avance, escrito: str = "",
         turno["texto"] = tabla + ("No encontré sentencias sobre eso. Pruebe a decirlo con otras palabras, "
                                   "o suba sus propios documentos en la Biblioteca.")
     elif juris_ia.disponible():
-        avance("Analizando las sentencias…")
+        avance("Analizando las leyes y sentencias…")
         try:
             r = juris_ia.responder(q, fuentes, juris_buscar.referencia, historial_chat, calculo)
             turno.update(texto=r["texto"], citadas=r["citadas"], ia=True)
@@ -975,7 +976,13 @@ def redactar_escrito(datos: PedidoRedactar, u=Depends(usuario_actual)):
         raise HTTPException(400, "El documento casi no tiene texto.")
     datos.texto = datos.texto[:redactar.MAX_CARACTERES]
     datos.indicaciones = datos.indicaciones.strip()[:1500]
+    hacer = _redactar_propio if datos.modo == "propio" else _redactar
+    return _transmitir(lambda avance: hacer(datos, u, avance), u)
 
+
+def _transmitir(hacer, u: dict) -> StreamingResponse:
+    """Por partes (una línea JSON por evento): los avances que va dando `hacer(avance)` y al final lo que devuelve
+    ({"conv_id": …}) o {"error": …}. Es lo mismo para redactar y para mejorar un escrito."""
     def linea(evento: dict) -> str:
         return json.dumps(evento, ensure_ascii=False, default=str) + "\n"
 
@@ -992,8 +999,7 @@ def redactar_escrito(datos: PedidoRedactar, u=Depends(usuario_actual)):
 
         def trabajo():
             try:
-                hacer = _redactar_propio if datos.modo == "propio" else _redactar
-                cola.put(("fin", hacer(datos, u, lambda t: cola.put(("avance", t)))))
+                cola.put(("fin", hacer(lambda t: cola.put(("avance", t)))))
             except juris_ia.LimiteAlcanzado:
                 cola.put(("error", "Se alcanzó el límite gratis de la IA por ahora; intente en un minuto."))
             except Exception as ex:
@@ -1013,6 +1019,120 @@ def redactar_escrito(datos: PedidoRedactar, u=Depends(usuario_actual)):
                 return
 
     return StreamingResponse(eventos(), media_type="application/x-ndjson")
+
+
+class PedidoMejorar(BaseModel):
+    # el borrador ya sin los datos de las personas (lo que devolvió /api/redactar/leer, quizá corregido)
+    texto: str
+    nombre: str = "escrito"
+    indicaciones: str = ""
+    # el modelo con el que se acomoda el borrador; "ninguno" o vacío: conserva su propio formato
+    modelo: str | None = None
+
+
+def _mejorar(datos: PedidoMejorar, u: dict, avance) -> dict:
+    """El abogado arrastró su borrador: se lee, se buscan leyes y sentencias que lo refuercen y se mejora. El borrador
+    original queda como versión anterior del escrito («Deshacer»). Devuelve {"conv_id"}."""
+    avance("Leyendo su escrito…")
+    analisis = juris_ia.analizar_borrador(redactar.para_ia(datos.texto))
+    fuentes = _fuentes_para(analisis["busquedas"], u, lambda _: avance("Buscando mejores leyes y sentencias para "
+                                                                       "mejorar su escrito…"))
+    avance("Mejorando su escrito…")
+    ficha, modelo_texto = (None, None)
+    exacto = bool(datos.modelo and datos.modelo.startswith("exacto:"))
+    clave = (datos.modelo or "").removeprefix("exacto:")
+    if clave and clave != "ninguno":
+        ficha, modelo_texto = _modelo(clave, u)
+    mejoras = "\n".join(f"- {m}" for m in analisis["mejoras"])
+    pedido = ("Mejora este borrador del abogado. Corrige la redacción y el orden, fortalece los fundamentos de "
+              "derecho con los artículos y sentencias de las fuentes y completa lo que falte, SIN cambiar ni inventar "
+              "los hechos, los nombres, las cifras ni las fechas. Deja igual las marcas entre corchetes ([PERSONA 1], "
+              "[CÉDULA 1]…). Devuelve el escrito completo y, en el mensaje, di en pocas líneas qué mejoraste y qué "
+              "le falta al abogado por aportar (pruebas, datos). En el mensaje no menciones artículos ni sentencias que no estén "
+              "en las fuentes, ni digas que el borrador citaba algo que no citaba, y no agregues pruebas ni hechos que el "
+              "abogado no haya dicho (si hace falta una prueba, dilo en el mensaje como algo que debe aportar). "
+              "Aplica un artículo solo si los hechos del borrador encajan con lo que ese artículo dice; no agregues "
+              "circunstancias que el borrador no menciona (por ejemplo una relación de pareja o de convivencia). Si un "
+              "artículo solo aplicaría si el abogado confirma un dato, no lo afirmes en el escrito: dilo en el mensaje. "
+              "Si el borrador cita una ley o un artículo que no está en las fuentes (por ejemplo un número de ley que no "
+              "reconozcas), no lo corrijas por tu cuenta: déjalo y avísalo en el mensaje para que el abogado lo verifique. "
+              "Si ves un error evidente en el encabezado (autoridad, tribunal) dilo en el mensaje."
+              + (f"\n\nPosibles mejoras que se vieron:\n{mejoras}" if mejoras else "")
+              + (f"\n\nIndicaciones del abogado: {datos.indicaciones}" if datos.indicaciones else ""))
+    if ficha and modelo_texto:
+        if exacto:
+            pedido += (f"\n\nAcomoda el borrador al formato del modelo «{ficha['nombre']}»: mismo orden y mismas "
+                       "secciones. Los hechos, nombres, cifras y fechas son los del borrador, nunca los del modelo; "
+                       "las marcas entre corchetes del modelo que el borrador no tenga se dejan como están.")
+        else:
+            pedido += (f"\n\nEl modelo «{ficha['nombre']}» es solo una GUÍA, no la norma. El borrador manda: conserva "
+                       "lo que el abogado escribió (sus argumentos, su redacción y su estilo) y no borres nada suyo "
+                       "salvo lo repetido. Del modelo toma lo que al borrador le falta (secciones, petitorio, fórmulas "
+                       "de cierre) y el orden de las partes, y combínalo con coherencia, sin duplicar ni contradecir "
+                       "al borrador. Los hechos, nombres, cifras y fechas son los del borrador, nunca los del modelo; "
+                       "las marcas entre corchetes del modelo que el borrador no tenga se dejan para que el abogado "
+                       "las llene. En el mensaje di brevemente «Conservé: …» y «Agregué del modelo: …».")
+        pedido += "\n\nMODELO:\n" + modelo_texto[:14000]
+    r = juris_ia.escribir(pedido, datos.texto, fuentes, juris_buscar.referencia, None,
+                          existen=juris_buscar.articulos_existentes, actual_es_del_abogado=True)
+    if not r["escrito"]:
+        raise ValueError("La IA no devolvió el escrito.")
+    # segunda pasada: los hechos que la IA dio por ciertos sin que el borrador los diga se marcan «CONFIRMAR»
+    avance("Verificando que no se agregó nada que usted no dijo…")
+    dudosos = [h for h in juris_ia.hechos_sin_respaldo(datos.texto, r["escrito"]) if h["frase"] in r["escrito"]]
+    for h in dudosos:
+        r["escrito"] = r["escrito"].replace(h["frase"], h["frase"] + " [CONFIRMAR CON EL CLIENTE]", 1)
+    if dudosos:
+        r["mensaje"] += ("\n\n> ⚠️ **Confirme estos datos, que no estaban en su borrador:** "
+                         + "; ".join(f"«{h['frase']}» ({h['motivo']})" for h in dudosos)
+                         + ". Quedaron marcados [CONFIRMAR CON EL CLIENTE] en el escrito: déjelos si son ciertos o bórrelos.")
+    con_modelo = ((f", acomodado al modelo **«{ficha['nombre']}»**," if exacto
+                   else f", combinado con el modelo **«{ficha['nombre']}»**,") if ficha else "")
+    texto = (f"Leí «{datos.nombre}» y mejoré el escrito{con_modelo} con las leyes y sentencias de la biblioteca. Está en la hoja: "
+             f"revíselo y pídame los cambios que quiera. Si no le gusta, use «Deshacer» para volver a su borrador."
+             f"\n\n{r['mensaje']}\n\n"
+             "_Los nombres, cédulas y domicilios no se le mandaron a la IA: en el escrito van como [PERSONA 1], "
+             "[CÉDULA 1]… y se llenan en «Datos por llenar» solo al descargar._")
+    pedido_usuario = f"Mejorar mi escrito «{datos.nombre}»" + (f"\n\n{datos.indicaciones}" if datos.indicaciones else "")
+    mensajes = [{"rol": "usuario", "texto": pedido_usuario},
+                {"rol": "asistente", "texto": texto, "fuentes": fuentes, "citadas": r["citadas"], "ia": True,
+                 "escrito": "nuevo"}]
+    conv_id = cuentas.guardar_conversacion(u["id"], None, mensajes)
+    cuentas.guardar_escrito(u["id"], conv_id, datos.texto)    # su borrador queda como versión anterior
+    cuentas.guardar_escrito(u["id"], conv_id, r["escrito"])
+    try:
+        cuentas.contar_escrito(u["id"])
+    except Exception:
+        pass   # si no se puede contar, el escrito igual se entrega
+    return {"conv_id": conv_id}
+
+
+@app.post("/api/redactar/mejorar")
+def mejorar_escrito(datos: PedidoMejorar, u=Depends(usuario_actual)):
+    """«Mejórame este escrito»: por partes, los avances y al final {"conv_id": …} o {"error": …}."""
+    if len(datos.texto.strip()) < 200:
+        raise HTTPException(400, "El escrito casi no tiene texto.")
+    datos.texto = datos.texto[:redactar.MAX_CARACTERES]
+    datos.nombre = datos.nombre.strip()[:150] or "escrito"
+    datos.indicaciones = datos.indicaciones.strip()[:1500]
+    return _transmitir(lambda avance: _mejorar(datos, u, avance), u)
+
+
+class PedidoSugerirModelo(BaseModel):
+    texto: str   # el borrador ya sin los datos de las personas
+    nombre: str = ""
+    indicaciones: str = ""
+
+
+@app.post("/api/redactar/sugerir-modelo")
+def sugerir_modelo_borrador(datos: PedidoSugerirModelo, u=Depends(usuario_actual)):
+    """Los modelos que más se parecen al borrador del abogado (sus propios y los de su oficina primero). No usa la IA."""
+    try:
+        propios = _modelos_del_abogado(u)
+    except Exception:
+        propios = []
+    pista = f"{datos.nombre} {datos.indicaciones} {datos.texto[:2500]}"
+    return {"modelos": modelos.sugerir(pista, propios=propios)}
 
 
 class TextoEscrito(BaseModel):
@@ -1063,6 +1183,7 @@ def modelos_lista(u=Depends(usuario_actual)):
     except Exception:
         suyos = []
     return {"modelos": modelos.lista(), "propios": [m for m in suyos if m["propio"]],
+            "limite": cuentas.MAX_MODELOS_PROPIOS,
             "oficina": [m for m in suyos if m.get("oficina")], "grupos": modelos.GRUPOS, "materias": modelos.MATERIAS}
 
 
@@ -1619,6 +1740,68 @@ def expediente_borrar(exp_id: int, u=Depends(con_expedientes)):
     return {"ok": True}
 
 
+class DatosReporte(BaseModel):
+    texto: str
+    fecha: str = ""   # el día de la audiencia (AAAA-MM-DD); por defecto, hoy
+
+
+@app.post("/api/expedientes/{exp_id}/reporte-audiencia")
+def expediente_reporte_audiencia(exp_id: int, datos: DatosReporte, u=Depends(con_expedientes)):
+    """El abogado cuenta qué pasó en la audiencia: Papiniano lo lee, guarda el reporte en el expediente y pone en la
+    agenda (enlazadas al expediente) la próxima audiencia y los plazos. Los nombres no llegan a la IA."""
+    texto = datos.texto.replace("\r\n", "\n").strip()[:6000]
+    if len(texto) < 25:
+        raise HTTPException(400, "Cuente un poco más de lo que pasó en la audiencia.")
+    x = _caso(lambda: expedientes.leer(u, exp_id))
+    hoy = expedientes.hoy()
+    try:
+        dia = datetime.strptime(datos.fecha.strip()[:10], "%Y-%m-%d").date() if datos.fecha.strip() else hoy
+    except ValueError:
+        raise HTTPException(400, "La fecha de la audiencia no es válida.")
+    try:
+        cuentas.registrar_pregunta(u["id"], _plan_topes(u))   # cuenta como una consulta del día
+    except ValueError as ex:
+        raise HTTPException(429, str(ex))
+    except Exception:
+        pass   # si no se puede contar, no se le niega
+    oculto, mapa, _ = redactar.quitar_datos_caso(texto)
+    try:
+        analisis = juris_ia.analizar_audiencia(oculto, hoy.isoformat())
+    except juris_ia.LimiteAlcanzado:
+        raise HTTPException(503, "Se alcanzó el límite gratis de la IA por ahora; intente en un minuto.")
+    except (ValueError, KeyError) as ex:
+        print(f"El reporte de audiencia falló: {ex}", flush=True)
+        raise HTTPException(502, "No pude leer el reporte. Cuéntelo de nuevo con otras palabras.")
+
+    def devolver(t: str) -> str:   # los nombres que se ocultaron vuelven (solo en el servidor del propio abogado)
+        for clave, valor in mapa.items():
+            t = t.replace(f"[{clave}]", valor)
+        return t
+
+    resumen = devolver(analisis["resumen"])
+    pendientes = [devolver(p) for p in analisis["pendientes"]]
+    yaestan = {(f["fecha"], f["titulo"]) for f in x["fechas"]}
+    puestas = []
+    items, omitidas = audiencia.armar_agenda(analisis, dia, hoy)
+    for it in items:
+        it["titulo"], it["notas"], it["lugar"] = devolver(it["titulo"]), devolver(it["notas"]), devolver(it["lugar"])
+        if (it["fecha"], it["titulo"]) in yaestan:
+            continue
+        verificar = it.pop("verificar")
+        fecha_id = _caso(lambda: expedientes.guardar_fecha(u, None, {**it, "expediente_id": exp_id}))
+        puestas.append({"id": fecha_id, "tipo": it["tipo"], "titulo": it["titulo"], "fecha": it["fecha"],
+                        "hora": it["hora"], "verificar": verificar})
+    _caso(lambda: expedientes.guardar_reporte(u, exp_id, texto, resumen, pendientes, puestas))
+    return {"expediente": _expediente_completo(u, exp_id), "puestas": puestas, "resumen": resumen,
+            "pendientes": pendientes, "omitidas": omitidas}
+
+
+@app.delete("/api/expedientes/{exp_id}/reportes/{reporte_id}")
+def expediente_borrar_reporte(exp_id: int, reporte_id: int, u=Depends(con_expedientes)):
+    _caso(lambda: expedientes.borrar_reporte(u, exp_id, reporte_id))
+    return _expediente_completo(u, exp_id)
+
+
 @app.post("/api/expedientes/{exp_id}/documentos")
 def expediente_poner_documento(exp_id: int, datos: DocumentoDeBiblioteca, u=Depends(con_expedientes)):
     """Guarda en el expediente uno de sus documentos de la Biblioteca (solo los suyos)."""
@@ -1834,7 +2017,7 @@ NO_INDEXAR = {"entrar", "prueba-gratis"}
 CONTAR_SIN_INDEXAR = {"prueba-gratis"}
 # las pantallas de la app (sin sesión piden entrar): existen, pero no son para Google. Son las mismas de RUTAS_APP en
 # web/src/App.tsx; cualquier otra dirección responde 404. Si se agrega una pantalla, agregarla en los dos lados.
-RUTAS_APP = re.compile(r"(papiniano|expedientes|redaccion)(/[^/]+)?|plan|modelos|redactar|biblioteca|usuarios|errores|oficina|agenda")
+RUTAS_APP = re.compile(r"(papiniano|expedientes|redaccion)(/[^/]+)?|plan|modelos|redactar|biblioteca|usuarios|errores|oficina|agenda|reporte-audiencia")
 PAGINA_404 = ("Página no encontrada · Papiniano", "Esta dirección no existe en Papiniano.",
               '<h1>Página no encontrada</h1><p>Esta dirección no existe en Papiniano. '
               '<a href="https://papinianord.com/">Ir al inicio</a> · '
@@ -2030,7 +2213,8 @@ def pantallas(ruta: str, request: Request):
             return FileResponse(archivo, headers={"Cache-Control": "public, max-age=31536000, immutable"})
         # robots.txt, llms.txt, el ícono…: Cloudflare los guarda 5 minutos como mucho (sin esto, 4 horas), para que un
         # cambio se vea enseguida
-        return FileResponse(archivo, headers={"Cache-Control": "public, max-age=300"})
+        tipo = "application/manifest+json" if ruta.endswith(".webmanifest") else None
+        return FileResponse(archivo, media_type=tipo, headers={"Cache-Control": "public, max-age=300"})
     if (PANTALLAS / "index.html").is_file():
         limpia = ruta.strip("/")
         if limpia in PAGINAS_PUBLICAS:
@@ -2049,6 +2233,15 @@ def pantallas(ruta: str, request: Request):
             if not a["publicado"]:
                 cabeceras["X-Robots-Tag"] = "noindex"
             return HTMLResponse(_blog_articulo_html(a), headers=cabeceras)
+        if limpia == "reporte-audiencia":
+            # esta pantalla se instala como su propio icono («Reporte de audiencia»): el navegador debe leer su manifiesto
+            # desde que carga la página, por eso se cambia aquí y no en el navegador
+            html = (PANTALLAS / "index.html").read_text(encoding="utf-8").replace(
+                "/manifest.webmanifest", "/manifest-reporte.webmanifest").replace(
+                "<title>Papiniano</title>", "<title>Reporte de audiencia · Papiniano</title>").replace(
+                "/apple-touch-icon.png", "/apple-touch-icon-reporte.png").replace(
+                'name="apple-mobile-web-app-title" content="Papiniano"', 'name="apple-mobile-web-app-title" content="Reporte"')
+            return HTMLResponse(html, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
         if RUTAS_APP.fullmatch(limpia):
             return FileResponse(PANTALLAS / "index.html", headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
         # cualquier otra dirección: la página 404 de la app, con el código 404 de verdad para que Google la descarte

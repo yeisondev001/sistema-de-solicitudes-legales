@@ -32,7 +32,7 @@ const SELECT =
  * El Word no se guarda ni pasa por la IA.
  */
 export function SubirModelo({
-  borrador, grupos, materias, alCerrar, alGuardar,
+  borrador, grupos, materias, alCerrar, alGuardar, aviso,
 }: {
   /** null: elegir el archivo; si no, revisar ese borrador */
   borrador: Borrador | null
@@ -40,6 +40,8 @@ export function SubirModelo({
   materias: Record<string, string>
   alCerrar: () => void
   alGuardar: (m: Modelo) => void
+  /** una línea más debajo del título (por ejemplo, cuántos espacios le quedan) */
+  aviso?: string
 }) {
   const [actual, setActual] = useState<Borrador | null>(borrador)
   const [avisoLeido, setAvisoLeido] = useState('')
@@ -118,7 +120,7 @@ export function SubirModelo({
           </DialogTitle>
           <DialogDescription>
             Se guarda en su cuenta y solo lo ve usted{perfil.oficina ? ', salvo que lo comparta con su oficina' : ''}. El Word no
-            se guarda ni se le envía a la IA.
+            se guarda ni se le envía a la IA.{aviso ? ` ${aviso}` : ''}
           </DialogDescription>
         </DialogHeader>
 

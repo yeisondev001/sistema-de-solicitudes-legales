@@ -303,7 +303,7 @@ export function ListaModelos({
 
 /** Un modelo en una lista: su nombre, dónde y cuándo se usa, y los botones para verlo o usarlo (y, si es suyo, editarlo o borrarlo) */
 function FichaModelo({
-  modelo, materia, grupo, ocupado, alVer, alUsar, alEditar, alBorrar,
+  modelo, materia, grupo, ocupado, alVer, alUsar, alEditar, alBorrar, etiquetaUsar = 'Usar este',
 }: {
   modelo: Modelo
   materia?: string
@@ -311,6 +311,7 @@ function FichaModelo({
   ocupado: boolean
   alVer: () => void
   alUsar: () => void
+  etiquetaUsar?: string
   alEditar?: () => void
   alBorrar?: () => void
 }) {
@@ -338,7 +339,7 @@ function FichaModelo({
           <Eye /> Ver
         </Button>
         <Button className="h-11 flex-1 sm:flex-none" disabled={ocupado} onClick={alUsar}>
-          Usar este
+          {etiquetaUsar}
         </Button>
       </div>
     </div>
@@ -396,26 +397,39 @@ export function VistaModelo({
 
 /** Los modelos que Papiniano ofrece en la conversación, y la opción de redactarlo sin modelo */
 export function ModelosSugeridos({
-  modelos, ocupado, alVer, alUsar, alSinModelo,
+  modelos, ocupado, alVer, alUsar, alSinModelo, alUsarExacto,
 }: {
   modelos: Modelo[]
   ocupado: boolean
   alVer: (m: Modelo) => void
   alUsar: (m: Modelo) => void
   alSinModelo?: () => void
+  /** con un borrador del abogado: el modelo es solo guía (alUsar combina); esta opción lo deja exacto al modelo */
+  alUsarExacto?: (m: Modelo) => void
 }) {
   return (
     <div className="space-y-2.5">
       <ul className="space-y-2.5">
         {modelos.map((m) => (
           <li key={m.clave}>
-            <FichaModelo modelo={m} ocupado={ocupado} alVer={() => alVer(m)} alUsar={() => alUsar(m)} />
+            <FichaModelo
+              modelo={m}
+              ocupado={ocupado}
+              alVer={() => alVer(m)}
+              alUsar={() => alUsar(m)}
+              etiquetaUsar={alUsarExacto ? 'Combinar con mi borrador' : 'Usar este'}
+            />
+            {alUsarExacto && (
+              <Button variant="ghost" className="mt-1 h-11 text-ink-soft" disabled={ocupado} onClick={() => alUsarExacto(m)}>
+                Exactamente como el modelo
+              </Button>
+            )}
           </li>
         ))}
       </ul>
       {alSinModelo && (
         <Button variant="ghost" className="h-11 text-ink-soft" disabled={ocupado} onClick={alSinModelo}>
-          Redactarlo sin modelo
+          {alUsarExacto ? 'Sin modelo, con mi formato' : 'Redactarlo sin modelo'}
         </Button>
       )}
     </div>

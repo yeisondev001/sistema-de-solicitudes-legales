@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Papiniano",
+  "short_name": "Papiniano",
+  "description": "Oficina digital con inteligencia artificial para abogados de República Dominicana.",
+  "lang": "es-DO",
+  "start_url": "/?desde=icono",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8F4EC",
+  "theme_color": "#3E2C20",
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Reporte de audiencia",
+      "short_name": "Reporte",
+      "url": "/reporte-audiencia?desde=atajo",
+      "icons": [{ "src": "/icono-reporte-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

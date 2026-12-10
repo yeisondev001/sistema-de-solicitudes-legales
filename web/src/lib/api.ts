@@ -1,4 +1,4 @@
-import type { Escrito, Turno } from './tipos'
+import type { Escrito, Modelo, Turno } from './tipos'
 
 /** Error con el mensaje que mandó el servidor (ya en palabras para el abogado) */
 export class ErrorApi extends Error {
@@ -197,26 +197,25 @@ export async function leerParaRedactar(archivo: File): Promise<DocumentoLeido> {
   return (await respuesta(r, '/api/redactar/leer')).json()
 }
 
-/** Papiniano redacta a partir del documento: avisa los avances y devuelve la conversación con el escrito */
-export async function redactarEscrito(
-  datos:
-    | { tipo: string; modo?: 'documento'; texto: string; nombre: string; indicaciones: string }
-    | { tipo: string; modo: 'propio'; respuestas: Record<string, string>; modelo: string | null },
+/** Lo que hacen en común redactar y mejorar un escrito: pedir por partes, avisar los avances y devolver la conversación */
+async function flujoDeEscrito(
+  ruta: string,
+  datos: unknown,
   alAvanzar: (texto: string) => void,
 ): Promise<{ conv_id: number; mapa?: Record<string, string> }> {
   let r: Response
   try {
-    r = await fetch('/api/redactar', {
+    r = await fetch(ruta, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(datos),
     })
   } catch {
-    avisarFallo('/api/redactar', 0, 'POST')
+    avisarFallo(ruta, 0, 'POST')
     throw new ErrorApi('No hay conexión con el servidor. Revise su internet.', 0)
   }
-  await respuesta(r, '/api/redactar')
+  await respuesta(r, ruta)
   const lector = r.body!.pipeThrough(new TextDecoderStream()).getReader()
   let resto = ''
   for (;;) {
@@ -234,4 +233,27 @@ export async function redactarEscrito(
     }
   }
   throw new ErrorApi('La respuesta se cortó. Intente de nuevo.', 0)
+}
+
+/** Papiniano redacta a partir del documento: avisa los avances y devuelve la conversación con el escrito */
+export function redactarEscrito(
+  datos:
+    | { tipo: string; modo?: 'documento'; texto: string; nombre: string; indicaciones: string }
+    | { tipo: string; modo: 'propio'; respuestas: Record<string, string>; modelo: string | null },
+  alAvanzar: (texto: string) => void,
+) {
+  return flujoDeEscrito('/api/redactar', datos, alAvanzar)
+}
+
+/** Los modelos que más se parecen al borrador (sin IA) */
+export function sugerirModelosParaBorrador(datos: { texto: string; nombre: string; indicaciones: string }) {
+  return api.post<{ modelos: Modelo[] }>('/api/redactar/sugerir-modelo', datos)
+}
+
+/** «Mejórame este escrito»: el borrador que arrastró el abogado (ya sin los datos de las personas) */
+export function mejorarEscrito(
+  datos: { texto: string; nombre: string; indicaciones: string; modelo?: string },
+  alAvanzar: (texto: string) => void,
+) {
+  return flujoDeEscrito('/api/redactar/mejorar', datos, alAvanzar)
 }

@@ -115,10 +115,44 @@ def leer(u: dict, exp_id: int) -> dict:
         for c in _ejecutar("SELECT id, titulo, actualizada, escrito FROM conversaciones "
                            "WHERE usuario_id = %s AND expediente_id = %s ORDER BY actualizada DESC",
                            (u["id"], exp_id), leer=True)]
+    x["reportes"] = [_reporte(r) for r in _ejecutar(
+        "SELECT r.id, r.texto, r.resumen, r.pendientes, r.fechas, r.creado, "
+        f"{_NOMBRE.format('p')} AS autor FROM caso_reportes r LEFT JOIN usuarios p ON p.id = r.usuario_id "
+        "WHERE r.expediente_id = %s ORDER BY r.creado DESC, r.id DESC", (exp_id,), leer=True)]
     x["documentos"] = _ejecutar("SELECT doc_id AS id, nombre FROM caso_documentos "
                                 "WHERE expediente_id = %s AND usuario_id = %s ORDER BY nombre",
                                 (exp_id, u["id"]), leer=True)
     return x
+
+
+def _reporte(r: dict) -> dict:
+    import json
+    for campo in ("pendientes", "fechas"):
+        try:
+            r[campo] = json.loads(r.get(campo) or "[]")
+        except ValueError:
+            r[campo] = []
+    return r
+
+
+def guardar_reporte(u: dict, exp_id: int, texto: str, resumen: str, pendientes: list, fechas: list) -> int:
+    """Guarda lo que pasó en la audiencia (el texto del abogado), el resumen, los pendientes y las fechas que
+    Papiniano puso en la agenda (para mostrarlas debajo del reporte). Devuelve el id del reporte."""
+    import json
+    _expediente(u, exp_id)
+    texto = texto.replace("\r\n", "\n").strip()[:8000]
+    rid = _ejecutar("INSERT INTO caso_reportes (expediente_id, usuario_id, texto, resumen, pendientes, fechas, creado) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                    (exp_id, u["id"], texto, resumen[:1500], json.dumps(pendientes[:20], ensure_ascii=False),
+                     json.dumps(fechas[:20], ensure_ascii=False), int(time.time())), leer=True)[0]["id"]
+    _tocado(exp_id)
+    return rid
+
+
+def borrar_reporte(u: dict, exp_id: int, reporte_id: int):
+    """Borra el reporte; las fechas que puso en la agenda se quedan (se quitan desde la agenda)."""
+    _expediente(u, exp_id)
+    _ejecutar("DELETE FROM caso_reportes WHERE id = %s AND expediente_id = %s", (reporte_id, exp_id))
 
 
 def guardar(u: dict, exp_id, datos: dict) -> int:
@@ -153,6 +187,7 @@ def borrar(u: dict, exp_id: int):
     _expediente(u, exp_id)
     _ejecutar("DELETE FROM agenda WHERE expediente_id = %s", (exp_id,))
     _ejecutar("DELETE FROM caso_documentos WHERE expediente_id = %s", (exp_id,))
+    _ejecutar("DELETE FROM caso_reportes WHERE expediente_id = %s", (exp_id,))
     _ejecutar("UPDATE conversaciones SET expediente_id = NULL WHERE expediente_id = %s", (exp_id,))
     _ejecutar("DELETE FROM casos WHERE id = %s", (exp_id,))
 

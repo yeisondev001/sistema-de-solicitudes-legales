@@ -53,6 +53,15 @@ _SISTEMA = (
     "Aquí puedes razonar más allá de las fuentes, pero sin citarlas como si lo dijera una sentencia o una ley.\n"
     "5. Solo si ninguna fuente trata ni la regla general ni un caso parecido, dilo en una o dos oraciones y sugiere cómo seguir (decirlo con otras "
     "palabras o subir sus propios documentos), sin las secciones 2, 3 y 4.\n\n"
+    "Normas derogadas: si una fuente dice «DEROGADA (ya no rige)», no la presentes como la ley de hoy. Responde "
+    "con la norma vigente; usa la derogada solo si el abogado pregunta por ella o por hechos anteriores a la nueva "
+    "ley, y entonces dilo claro («bajo el Código Penal anterior, ya derogado…»). Una sentencia sobre la norma "
+    "derogada no la uses para explicar la nueva sin advertir que es de la anterior.\n"
+    "Cifras que trae el abogado: si afirma o pregunta una cifra de la ley («¿son 20 años máximo?», «¿no eran 30 a 40?», "
+    "«¿5 años entonces?»), compárala con lo que dicen las fuentes. Si las fuentes traen otra cifra, corrígelo citando el "
+    "artículo, aunque no sea lo que espera oír. Si ninguna fuente trae esa cifra, no la confirmes ni la niegues de "
+    "memoria: di «no lo encuentro en las fuentes» y qué artículo habría que revisar. Una escala de penas se da "
+    "completa, con su mínimo y su máximo, tal como la dice el artículo.\n"
     "Reglas: nunca inventes sentencias, números, fechas, artículos ni citas; [n] solo para lo que está en "
     "la fuente n. Si mencionas una ley o un artículo que no está en las fuentes, advierte que hay que "
     "verificarlo. Cálculos (prestaciones, plazos, montos): usa solo los días, escalas y fórmulas que dice "
@@ -194,6 +203,26 @@ _CAMBIA_ESCRITO = re.compile(r"^\s*(qu[ií]t|p[oó]n|cambi|agreg|añad|corrig|el
                              r"ampl[ií]|mejor|redact|escrib)", re.I)
 
 
+# Preguntas por cuántos años de pena: sin el artículo de las escalas (art. 26 del nuevo Código Penal) la IA contestaba de
+# memoria («20 años máximo») y daba la razón a quien preguntaba. Esas escalas se piden siempre, aunque la pregunta sea un
+# seguimiento («¿son 20 años máximo?») que no nombra el código.
+_CONTEXTO_PENAL = re.compile(r"c[óo]digo penal|prisi[óo]n|\bpenas?\b|c[áa]rcel|condena|reclusi[óo]n|delito|"
+                             r"feminicidio|homicidio|perpetu", re.I)
+_PIDE_CIFRA_DE_PENA = re.compile(r"a[ñn]os|m[áa]xim|m[íi]nim|tope|l[ií]mite|\bpenas?\b|condena", re.I)
+_ESCALAS_PENALES = ["art. 26 del Código Penal", "art. 25 del Código Penal"]
+
+
+def _refuerzos(pregunta: str, consulta: str, historial: list = None) -> list:
+    """Artículos que hay que traer siempre para esta pregunta (por ahora, las escalas de penas del Código Penal)."""
+    from . import leyes
+    # solo lo último de la conversación: si ya pasó a otro tema (laboral, civil), no se arrastra lo penal
+    todo = " ".join([pregunta, consulta] + [m["content"] for m in _memoria(historial)[-2:]])
+    if (_CONTEXTO_PENAL.search(todo) and _PIDE_CIFRA_DE_PENA.search(pregunta + " " + consulta)
+            and not leyes.pide_derogada(todo)):
+        return list(_ESCALAS_PENALES)
+    return []
+
+
 def preparar_busqueda(pregunta: str, historial: list = None, hay_escrito: bool = False) -> dict:
     """Decide qué hacer con el mensaje, teniendo en cuenta la conversación:
       {"tipo": "nueva", "consulta": "...", "busquedas": [...]}   hay que buscar sentencias
@@ -250,6 +279,11 @@ def preparar_busqueda(pregunta: str, historial: list = None, hay_escrito: bool =
         plan = {"tipo": tipo, "consulta": consulta, "busquedas": busquedas}
     except Exception:
         pass
+    extra = _refuerzos(pregunta, plan["consulta"], historial)
+    if extra and plan["tipo"] in ("nueva", "seguimiento"):
+        # un seguimiento no trae fuentes nuevas, y las anteriores no tenían la escala de penas: se busca de nuevo
+        plan["tipo"] = "nueva"
+        plan["busquedas"] = (plan["busquedas"] or [plan["consulta"]]) + [e for e in extra if e not in plan["busquedas"]]
     return plan
 
 
@@ -308,6 +342,27 @@ def cifras_sin_respaldo(respuesta: str, textos: list) -> list:
     return list(dict.fromkeys(salida))
 
 
+def _anos_en(texto: str) -> list:
+    """Las cantidades de años que nombra un texto («cuarenta años», «20 años»)."""
+    return [_valor(m.group(1)) for m in _CIFRA.finditer(_sin_tildes(texto)) if m.group(2).lower().startswith("a")]
+
+
+_PIDE_MAXIMO = re.compile(r"m[áa]xim|tope|l[ií]mite", re.I)
+
+
+def contradice_maximo(pregunta: str, fuentes_texto: str) -> str:
+    """Si el abogado da un máximo en años («¿son 20 años máximo?») y las fuentes traen cifras de más años, el aviso para
+    que lo verifique; si no, ''. La IA a veces le da la razón de memoria: este aviso sale de las fuentes, no de ella."""
+    pedido = _anos_en(pregunta)
+    if not (pedido and _PIDE_MAXIMO.search(pregunta)):
+        return ""
+    mayor = max(_anos_en(fuentes_texto), default=0)
+    if mayor <= max(pedido):
+        return ""
+    return (f"\n\n> ⚠️ **Verifique:** usted menciona un máximo de {max(pedido)} años, pero las fuentes de esta respuesta "
+            f"traen cifras de hasta {mayor} años. Revise el artículo citado antes de darlo por cierto.")
+
+
 def sin_latex(texto: str) -> str:
     """La app no dibuja fórmulas: '[ \\frac{14}{30}\\times 50,000 = 23,333.33\\ \\text{RD} ]' -> '14/30 × 50,000 = 23,333.33 RD'."""
     texto = re.sub(r"\\d?frac\{([^{}]*)\}\{([^{}]*)\}", r"\1/\2", texto)
@@ -332,7 +387,16 @@ def responder(pregunta: str, fuentes: list, referencia, historial: list = None, 
                                             + f"Pregunta: {pregunta}"}]
     texto = _chat_en_cadena(mensajes, max_tokens=MAX_TOKENS_RESPUESTA)
     respaldo = [bloque, pregunta, calculo or ""] + [m["content"] for m in _memoria(historial)]
-    dudosas = cifras_sin_respaldo(texto, respaldo)
+
+    def cifras_dudosas(t: str) -> list:
+        """Cifras de la respuesta que no salen de ningún lado, y las que puso el abogado en su pregunta, que las fuentes
+        no traen y la respuesta repite (darle la razón de memoria). Con un cálculo no aplica: ahí las da el abogado."""
+        d = cifras_sin_respaldo(t, respaldo)
+        if not calculo and len(pregunta) <= 160:
+            d += [c for c in cifras_sin_respaldo(pregunta, [bloque]) if c not in d and _sin_tildes(c) in _sin_tildes(t)]
+        return d
+
+    dudosas = cifras_dudosas(texto)
     if dudosas:
         try:
             corregido = _chat_en_cadena(mensajes + [
@@ -343,14 +407,16 @@ def responder(pregunta: str, fuentes: list, referencia, historial: list = None, 
                     "los plazos y cantidades que dicen las fuentes, con la operación paso a paso. Si el dato "
                     "que hace falta no está en las fuentes, no lo pongas: di qué artículo hay que verificar."}],
                 max_tokens=MAX_TOKENS_RESPUESTA)
-            if len(cifras_sin_respaldo(corregido, respaldo)) < len(dudosas):
+            if len(cifras_dudosas(corregido)) < len(dudosas):
                 texto = corregido
         except Exception:
             pass   # sin cuota para corregir: queda la primera respuesta con el aviso
-        dudosas = cifras_sin_respaldo(texto, respaldo)
+        dudosas = cifras_dudosas(texto)
         if dudosas:
             texto += ("\n\n> ⚠️ **Verifique estas cifras:** " + ", ".join(dudosas)
                       + ". No aparecen en las fuentes encontradas; pueden ser un error.")
+    if not calculo:
+        texto += contradice_maximo(pregunta, bloque)
     # algunos modelos citan como 【1】 o 【1†fuente】: se pasan a [1]
     texto = re.sub(r"【\s*(\d+)[^】]*】", r"[\1]", texto)
     texto = sin_latex(texto)
@@ -395,10 +461,16 @@ _SISTEMA_ESCRITO = (
     "abogado van siempre con estos nombres (la app los llena sola): [NOMBRE DEL ABOGADO], [CÉDULA DEL ABOGADO], "
     "[MATRÍCULA DEL ABOGADO] y [DOMICILIO PROFESIONAL DEL ABOGADO].\n"
     "- En los fundamentos usa las leyes y sentencias de las fuentes que sirven y nómbralas como en un escrito real "
-    "(«el artículo 130 de la Ley 108-05 de Registro Inmobiliario», «la sentencia núm. SCJ-TS-25-1451»), sin "
+    "(«el artículo 130 de la Ley 108-05 de Registro Inmobiliario», «la sentencia núm. [la que traiga la fuente]»; el número y la fecha salen siempre de las fuentes, nunca de este ejemplo), sin "
     "números entre corchetes dentro del escrito. Nunca inventes sentencias, números, fechas ni artículos. Solo "
     "puedes citar los artículos y sentencias que están en las fuentes (o en el escrito actual): si hace falta una "
     "norma que no está, no la cites de memoria; deja el argumento sin el artículo y dilo en el mensaje.\n"
+    "- Normas derogadas: no cites una norma que ya no rige (una fuente que diga «DEROGADA») como si fuera la de hoy. Si "
+    "el escrito actual cita una norma derogada, NO la cambies por tu cuenta: avísale en el mensaje cuál es y por cuál "
+    "vigente de las fuentes se reemplazaría. La cambias solo cuando el abogado te lo pide («cambie las citas "
+    "derogadas por las vigentes»); entonces ajusta el texto de alrededor para que cuadre con el artículo nuevo, y si "
+    "la vigente no está en las fuentes, déjala sin artículo y dilo. Solo se deja la derogada si el escrito trata de "
+    "hechos de antes de la nueva ley, y entonces se dice «bajo el Código Penal anterior».\n"
     "- Hoy es {fecha}. Eres una herramienta de apoyo: el abogado revisa y firma."
 )
 
@@ -512,6 +584,16 @@ def escribir(pedido: str, actual: str, fuentes: list, referencia, historial: lis
     if not mensaje:
         mensaje = ("Listo, ya está el escrito." if nuevo and not actual else "Listo, hice el cambio." if nuevo
                    else "No hice cambios al escrito.")
+    # citas de normas derogadas en el escrito (el del abogado, o el que quedó): se avisa dónde, sin tocar el escrito
+    try:
+        from . import articulos as _art
+        viejas = _art.derogadas(nuevo if nuevo else (actual or ""))
+    except Exception:
+        viejas = []
+    if viejas:
+        mensaje += ("\n\n> ⚠️ **El escrito cita normas derogadas:** " + ", ".join(f"«{v}»" for v in viejas)
+                    + ". Esa norma ya no rige. ¿Las cambio por las vigentes? (Si los hechos son anteriores a la nueva "
+                    "ley, puede dejarlas aclarándolo.)")
     if quitados:
         mensaje += ("\n\n> ⚠️ **Quité del escrito artículos que no están en la biblioteca:** "
                     + ", ".join(dict.fromkeys(quitados)) + ". Donde estaban dice [ARTÍCULO POR VERIFICAR].")
@@ -566,7 +648,105 @@ def analizar_documento(texto: str, que_hacer: str) -> dict:
                           if isinstance(b, str) and len(b.split()) >= 2][:5]
     if not datos["busquedas"]:   # sin búsquedas que sirvan: lo que pide o decide el documento
         datos["busquedas"] = [" ".join(str(datos.get(k) or "") for k in ("materia", "pide_o_decide"))[:120]]
+    try:   # normas derogadas que cita el documento (se detectan en el texto, no las decide la IA)
+        from . import articulos
+        datos["derogadas"] = articulos.derogadas(texto)
+    except Exception:
+        datos["derogadas"] = []
     return datos
+
+
+# ── Mejorar el borrador del propio abogado ─────
+# El abogado arrastra su borrador (con los hechos de su cliente) y pide que se lo mejoren. Igual que el documento de
+# la otra parte, llega sin los datos de las personas: [PERSONA 1], [CÉDULA 1]…
+_SISTEMA_BORRADOR = (
+    "Eres Papiniano, abogado asistente en República Dominicana. Te dan el BORRADOR de un escrito que redactó el propio "
+    "abogado, con los hechos de su cliente, y lo que quiere que mejores. Los datos de las personas vienen cambiados "
+    "por marcas entre corchetes ([PERSONA 1], [CÉDULA 2]…): cópialas exactamente y nunca inventes a quién "
+    "corresponden.\n\n"
+    "Devuelve solo JSON con estas claves:\n"
+    "{\"documento\": \"qué escrito es (instancia, demanda, recurso, conclusiones, carta…) y ante qué tribunal\",\n"
+    " \"materia\": \"civil, laboral, tierras, penal, administrativo…\",\n"
+    " \"fundamentos\": \"las leyes, artículos y sentencias que ya cita\",\n"
+    " \"mejoras\": [\"3 a 6 cosas concretas que se pueden mejorar: argumentos que faltan, fundamentos de derecho "
+    "débiles o ausentes, orden, claridad, pedimentos incompletos. Sé fiel al borrador\"],\n"
+    " \"busquedas\": [\"3 a 5 búsquedas cortas (3 a 8 palabras) para encontrar las leyes y sentencias que refuerzan "
+    "los argumentos del escrito\"]}\n"
+    "Sé fiel al borrador: no inventes hechos ni datos que no estén."
+)
+
+
+def analizar_borrador(texto: str) -> dict:
+    """Qué es el borrador, qué se puede mejorar y qué buscar en la biblioteca para reforzarlo."""
+    datos = _json(_chat_en_cadena([
+        {"role": "system", "content": _SISTEMA_BORRADOR},
+        {"role": "user", "content": f"Borrador del abogado:\n<<<\n{texto}\n>>>"}],
+        para_busquedas=True, max_tokens=1200))
+    if not isinstance(datos, dict):
+        raise ValueError("No se pudo leer el borrador.")
+    busquedas = [b.strip() for b in datos.get("busquedas") or [] if isinstance(b, str) and len(b.split()) >= 2][:5]
+    if not busquedas:   # sin búsquedas que sirvan: el tipo de escrito y su materia
+        busquedas = [" ".join(str(datos.get(k) or "") for k in ("materia", "documento"))[:120].strip() or texto[:120]]
+    datos["busquedas"] = busquedas
+    datos["mejoras"] = [m for m in datos.get("mejoras") or [] if isinstance(m, str)][:6]
+    return datos
+
+
+_SISTEMA_AUDIENCIA = (
+    "Eres un asistente de un abogado en República Dominicana. El abogado cuenta, hablando o escribiendo, lo que pasó "
+    "en una audiencia (los nombres vienen como [PERSONA 1]). Extrae SOLO lo que dijo, sin inventar nada. Responde SOLO "
+    "un JSON con esta forma: {\"resumen\": \"2 o 3 líneas de lo que pasó\", \"aplazada\": true|false, "
+    "\"proxima_audiencia\": null o {\"fecha\": \"AAAA-MM-DD\", \"hora\": \"HH:MM\" o \"\", \"lugar\": \"\", "
+    "\"motivo\": \"para qué\"}, \"plazos\": [{\"que\": \"qué hay que hacer o depositar\", \"dias\": número o null, "
+    "\"tipo_dias\": \"calendario\"|\"habiles\"|\"no_dice\", \"desde\": \"AAAA-MM-DD\" o null, \"fecha_exacta\": "
+    "\"AAAA-MM-DD\" o null}], \"pendientes\": [\"cosas que quedaron pendientes sin fecha\"]}.\n"
+    "Reglas: la fecha de hoy es {hoy}; una fecha dicha sin año («el 15 de marzo») es la próxima que viene. «Me dieron "
+    "10 días» es dias=10 con desde=null (la app lo cuenta desde la audiencia). Usa tipo_dias "
+    "habiles solo si dijo «días hábiles»; si dijo «francos» o «calendario» o no dijo nada, usa calendario o no_dice según "
+    "lo dicho. Si dio un día exacto para un plazo, pónlo en fecha_exacta. "
+    "Si la audiencia quedó fijada o se aplazó para un día, ponlo en proxima_audiencia; si no se dijo, null. Cada plazo "
+    "o tarea con tiempo va en plazos; lo que quedó pendiente sin tiempo va en pendientes. Si no hay nada, listas vacías."
+)
+
+
+def analizar_audiencia(texto: str, hoy: str) -> dict:
+    """Lo que pasó en la audiencia, como datos: resumen, próxima audiencia, plazos y pendientes. El texto llega sin
+    nombres ni datos de personas."""
+    datos = _json(_chat_en_cadena([
+        {"role": "system", "content": _SISTEMA_AUDIENCIA.replace("{hoy}", hoy)},
+        {"role": "user", "content": f"Lo que pasó en la audiencia:\n<<<\n{texto}\n>>>"}],
+        para_busquedas=True, max_tokens=1500))
+    if not isinstance(datos, dict):
+        raise ValueError("No se pudo leer el reporte.")
+    datos["pendientes"] = [str(p).strip()[:200] for p in datos.get("pendientes") or [] if str(p).strip()][:10]
+    datos["resumen"] = str(datos.get("resumen") or "").strip()[:1500]
+    return datos
+
+
+_SISTEMA_VERIFICAR = (
+    "Eres un revisor de escritos jurídicos dominicanos. Te dan el BORRADOR original de un abogado y el ESCRITO mejorado. "
+    "Tu tarea: encontrar en el ESCRITO las afirmaciones sobre los HECHOS del caso o sobre las personas que NO están en "
+    "el borrador (por ejemplo una relación de pareja o de arrendamiento, un vínculo de dependencia, una fecha, un "
+    "monto, una prueba o un testigo que el borrador no menciona). No cuentan los artículos de ley citados ni la "
+    "redacción nueva, solo los hechos inventados o dados por ciertos sin que el borrador los diga. Responde SOLO un "
+    "JSON: {\"no_respaldados\": [{\"frase\": \"la frase EXACTA copiada del escrito\", \"motivo\": \"qué no dice el "
+    "borrador\"}]}. Si todo está respaldado, devuelve la lista vacía. Máximo 6, las más graves."
+)
+
+
+def hechos_sin_respaldo(borrador: str, escrito: str) -> list:
+    """Segunda pasada: las frases del escrito mejorado que afirman hechos que el borrador no dice, [{frase, motivo}].
+    Si la IA no responde, devuelve [] (el escrito se entrega igual, con el aviso de revisarlo)."""
+    try:
+        datos = _json(_chat_en_cadena([
+            {"role": "system", "content": _SISTEMA_VERIFICAR},
+            {"role": "user", "content": f"BORRADOR:\n<<<\n{borrador}\n>>>\n\nESCRITO:\n<<<\n{escrito}\n>>>"}],
+            para_busquedas=True, max_tokens=1200))
+    except Exception:
+        return []
+    lista = datos.get("no_respaldados") if isinstance(datos, dict) else None
+    return [{"frase": str(x.get("frase") or "").strip(), "motivo": str(x.get("motivo") or "").strip()}
+            for x in (lista or []) if isinstance(x, dict) and len(str(x.get("frase") or "").strip()) >= 12][:6]
 
 
 def analisis_en_texto(a: dict) -> str:
@@ -577,5 +757,7 @@ def analisis_en_texto(a: dict) -> str:
     lineas = [("Documento", a.get("documento")), ("Partes", partes), ("Su cliente", a.get("cliente")),
               ("Materia", a.get("materia")), ("Hechos", a.get("hechos")),
               ("Qué pide o qué decidió", a.get("pide_o_decide")), ("En qué se apoya", a.get("fundamentos"))]
+    if a.get("derogadas"):
+        lineas.append(("Cita normas derogadas (ya no rigen)", "; ".join(a["derogadas"])))
     texto = "\n".join(f"**{k}:** {v}" for k, v in lineas if v)
     return texto + (f"\n**Puntos a favor de su cliente:**\n{puntos}" if puntos else "")

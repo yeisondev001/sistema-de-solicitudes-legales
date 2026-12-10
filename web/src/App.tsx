@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AvisoCookies } from '@/components/aviso-cookies'
 import { api, SESION_TERMINADA } from '@/lib/api'
 import { decision } from '@/lib/medicion'
@@ -24,6 +24,7 @@ const Asistente = lazy(() => import('@/pages/asistente'))
 const Biblioteca = lazy(() => import('@/pages/biblioteca'))
 const Escritorio = lazy(() => import('@/pages/escritorio'))
 const Expedientes = lazy(() => import('@/pages/expedientes'))
+const ReporteAudiencia = lazy(() => import('@/pages/reporte-audiencia'))
 const MiOficina = lazy(() => import('@/pages/mi-oficina'))
 const Modelos = lazy(() => import('@/pages/modelos'))
 const Plan = lazy(() => import('@/pages/plan'))
@@ -36,8 +37,20 @@ const Errores = lazy(() => import('@/pages/errores'))
 // cualquier otra dirección responde 404): si se agrega una pantalla, agregarla en los dos lados.
 const RUTAS_APP = [
   'plan', 'papiniano', 'papiniano/:id', 'modelos', 'redactar', 'biblioteca', 'redaccion', 'redaccion/:clave',
-  'usuarios', 'errores', 'oficina', 'expedientes', 'expedientes/:id', 'agenda',
+  'usuarios', 'errores', 'oficina', 'expedientes', 'expedientes/:id', 'agenda', 'reporte-audiencia',
 ]
+
+/** Sin sesión, una pantalla de la app lleva a «Entrar»; se anota cuál era para volver a ella al entrar (el acceso directo
+ * del celular abre «Reporte de audiencia» y no debe terminar en el Escritorio). */
+function IrAEntrar() {
+  const { pathname, search } = useLocation()
+  try {
+    sessionStorage.setItem('volver_a', pathname + search)
+  } catch {
+    // sin almacenamiento: entra y queda en el Escritorio
+  }
+  return <Navigate to="/entrar" replace />
+}
 
 export default function App() {
   // undefined: todavía se está preguntando al servidor si hay sesión
@@ -49,6 +62,19 @@ export default function App() {
   }, [])
 
   useEffect(refrescar, [refrescar])
+
+  // entró desde el acceso directo (o una dirección de la app): lo lleva a la pantalla que había pedido
+  useEffect(() => {
+    if (!perfil || window.location.pathname !== '/') return
+    try {
+      const destino = sessionStorage.getItem('volver_a')
+      if (!destino) return
+      sessionStorage.removeItem('volver_a')
+      if (destino.startsWith('/') && !destino.startsWith('//')) navegar(destino, { replace: true })
+    } catch {
+      // sin almacenamiento: queda en el escritorio
+    }
+  }, [perfil, navegar])
 
   // llegó desde «Elegir plan» de la página pública: al entrar lo lleva directo a pagar ese plan
   useEffect(() => {
@@ -157,7 +183,7 @@ export default function App() {
           }
         />
         {RUTAS_APP.map((p) => (
-          <Route key={p} path={p} element={<Navigate to="/entrar" replace />} />
+          <Route key={p} path={p} element={<IrAEntrar />} />
         ))}
         <Route path="*" element={<NoEncontrada />} />
       </Routes>
@@ -215,6 +241,7 @@ export default function App() {
           <Route path="expedientes" element={<Expedientes />} />
           <Route path="expedientes/:id" element={<Expedientes />} />
           <Route path="agenda" element={<Agenda />} />
+          <Route path="reporte-audiencia" element={<ReporteAudiencia />} />
           {/* con sesión, /entrar y /prueba-gratis llevan al Escritorio; lo que no existe es la 404, dentro de la app */}
           <Route path="entrar" element={<Navigate to="/" replace />} />
           <Route path="prueba-gratis" element={<Navigate to="/" replace />} />

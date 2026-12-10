@@ -189,6 +189,17 @@ _MIGRACIONES = {
             doc_id BIGINT NOT NULL,
             nombre TEXT NOT NULL,
             PRIMARY KEY (expediente_id, usuario_id, doc_id))""",
+        # lo que pasó en cada audiencia (reportes hablados o escritos) y lo que Papiniano puso en la agenda
+        """CREATE TABLE IF NOT EXISTS caso_reportes (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            expediente_id BIGINT NOT NULL,
+            usuario_id BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            texto TEXT NOT NULL,
+            resumen TEXT NOT NULL DEFAULT '',
+            pendientes TEXT NOT NULL DEFAULT '[]',
+            fechas TEXT NOT NULL DEFAULT '[]',
+            creado BIGINT NOT NULL)""",
+        "CREATE INDEX IF NOT EXISTS caso_reportes_exp ON caso_reportes (expediente_id)",
         # los errores del servidor, para el panel del administrador (solo los últimos 200; sin documentos ni datos de personas)
         """CREATE TABLE IF NOT EXISTS errores (
             id BIGSERIAL PRIMARY KEY,
@@ -300,6 +311,17 @@ _MIGRACIONES = {
             doc_id INTEGER NOT NULL,
             nombre TEXT NOT NULL,
             PRIMARY KEY (expediente_id, usuario_id, doc_id))""",
+        # lo que pasó en cada audiencia (reportes hablados o escritos) y lo que Papiniano puso en la agenda
+        """CREATE TABLE IF NOT EXISTS caso_reportes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            expediente_id INTEGER NOT NULL,
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            texto TEXT NOT NULL,
+            resumen TEXT NOT NULL DEFAULT '',
+            pendientes TEXT NOT NULL DEFAULT '[]',
+            fechas TEXT NOT NULL DEFAULT '[]',
+            creado INTEGER NOT NULL)""",
+        "CREATE INDEX IF NOT EXISTS caso_reportes_exp ON caso_reportes (expediente_id)",
         # los errores del servidor, para el panel del administrador (solo los últimos 200; sin documentos ni datos de personas)
         """CREATE TABLE IF NOT EXISTS errores (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

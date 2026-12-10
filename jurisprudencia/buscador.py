@@ -174,8 +174,10 @@ def _en_base(indice: int, url: str, consultas, numeros, vector, pregunta, usuari
     return listas
 
 
-def buscar(consultas, usuario_id: int, limite: int = 8, pregunta: str = None) -> list:
-    """Fragmentos más relevantes de todas las bases, mezclando palabras y significado, sin repetir."""
+def buscar(consultas, usuario_id: int, limite: int = 8, pregunta: str = None, incluir_derogadas: bool = False) -> list:
+    """Fragmentos más relevantes de todas las bases, mezclando palabras y significado, sin repetir.
+    Las normas derogadas (leyes.DEROGADAS) quedan guardadas pero no se presentan: solo entran si el abogado las pide
+    por su nombre («el código penal anterior») o si se pide expresamente (incluir_derogadas)."""
     from concurrent.futures import ThreadPoolExecutor
     if isinstance(consultas, str):
         consultas = [consultas]
@@ -204,6 +206,10 @@ def buscar(consultas, usuario_id: int, limite: int = 8, pregunta: str = None) ->
     buenos = [r for r in resultados if not isinstance(r, Exception)]
     if not buenos:
         raise resultados[0]
+    # lo derogado se saca antes de repartir los lugares de artículos de ley, para que no los ocupe
+    if not (incluir_derogadas or leyes.pide_derogada(" ".join(consultas) + " " + pregunta)):
+        buenos = [[[f for f in lista if not (f.get("origen") == "ley" and leyes.es_derogada(f.get("numero")))]
+                   for lista in r] for r in buenos]
     # se juntan las listas de todas las bases y cada una se ordena con su puntaje
     por_numero = [f for r in buenos for f in r[0]]
     por_palabras = sorted((f for r in buenos for f in r[1]), key=lambda f: f["puntaje"], reverse=True)
@@ -252,7 +258,8 @@ def buscar(consultas, usuario_id: int, limite: int = 8, pregunta: str = None) ->
 def referencia(f: dict) -> str:
     """Cómo se cita una fuente: número, sala, origen y página."""
     if f["origen"] == "ley":
-        return f'{f["numero"]}' + (f' ({f["titulo"]})' if f["titulo"] else "") + f' — {f["sala"]}'
+        marca = " · DEROGADA (ya no rige)" if leyes.es_derogada(f["numero"]) else ""
+        return f'{f["numero"]}' + (f' ({f["titulo"]})' if f["titulo"] else "") + f' — {f["sala"]}{marca}'
     if f["origen"] == "doctrina":
         return f'Comentario: {f["numero"]} — {f["sala"]}, pág. {f["pagina"]}'
     partes = [f["numero"] or f["titulo"] or "Documento", f["sala"], f["materia"]]

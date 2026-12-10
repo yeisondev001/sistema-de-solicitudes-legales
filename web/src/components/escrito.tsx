@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ChevronDown, Download, FileDown, FileText, Loader2, PanelRightClose, PencilLine, Undo2, UserRound } from 'lucide-react'
+import {
+  BookmarkPlus, ChevronDown, Download, FileDown, FileText, Loader2, PanelRightClose, PencilLine, Undo2, UserRound,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -160,7 +162,7 @@ export function Hoja({
  */
 export function PanelEscrito({
   escrito, convId, usuarioId, trabajando, borrador, setBorrador, alCambiar, alOcultar, compacto, pulso, pedirDatos = false,
-  alPedirDatos,
+  alPedirDatos, alGuardarModelo,
 }: {
   escrito: Escrito | null
   convId: number | null
@@ -178,6 +180,8 @@ export function PanelEscrito({
   /** acaba de poner un modelo: se abren los datos por llenar (y se avisa con alPedirDatos que ya se pidieron) */
   pedirDatos?: boolean
   alPedirDatos?: () => void
+  /** «Guardar como modelo»: recibe el escrito con sus datos por llenar (nunca con los datos ya puestos) */
+  alGuardarModelo?: (texto: string) => void
 }) {
   const [delEscrito, setDelEscrito] = useState(() => (convId ? leer(claveDatos(usuarioId, convId)) : {}))
   const [delAbogado, setDelAbogado] = useState(() => leer(claveAbogado(usuarioId)))
@@ -401,6 +405,16 @@ export function PanelEscrito({
             <Button variant="outline" className="h-11 border-regla" disabled={!texto} onClick={() => setVerDatos(true)}>
               <UserRound /> Datos por llenar {marcaFaltan}
             </Button>
+            {alGuardarModelo && (
+              <Button
+                variant="outline"
+                className="h-11 border-regla"
+                disabled={!texto || ocupado}
+                onClick={() => alGuardarModelo(texto)}
+              >
+                <BookmarkPlus /> Guardar como modelo
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -430,10 +444,15 @@ export function PanelEscrito({
               <Hoja texto={texto} datos={datos} marcas={marcas} />
             </div>
             {compacto && (
-              <div className="mt-4 text-center">
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <Button variant="ghost" className="h-11 text-ink-soft" disabled={ocupado} onClick={corregir}>
                   <PencilLine /> Corregir a mano
                 </Button>
+                {alGuardarModelo && (
+                  <Button variant="ghost" className="h-11 text-ink-soft" disabled={ocupado} onClick={() => alGuardarModelo(texto)}>
+                    <BookmarkPlus /> Guardar como modelo
+                  </Button>
+                )}
               </div>
             )}
           </>

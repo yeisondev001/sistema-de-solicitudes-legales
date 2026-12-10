@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { anotarCanal } from '@/lib/canal'
 import { seguirEnElNavegador } from '@/lib/navegador'
+import { escucharInstalacion } from '@/lib/instalar'
 import { iniciarPixel } from '@/lib/pixel'
 import PixelRutas from './PixelRutas.tsx'
 import App from './App.tsx'
@@ -24,6 +25,9 @@ if (location.hostname === 'papinianord.com') {
 
 // Meta Pixel (lib/pixel.ts): solo si la persona lo aceptó en el aviso de cookies y solo en papinianord.com
 iniciarPixel()
+
+// «Poner acceso directo» (lib/instalar.ts): el aviso del navegador llega temprano y se guarda
+escucharInstalacion()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

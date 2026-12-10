@@ -1,3 +1,5 @@
+import { useRefresco } from '@/lib/refresco'
+import { AccesosDirectos } from '@/components/acceso-directo'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FileStack, LibraryBig, MessageSquarePlus, Palette, PenLine, type LucideIcon } from 'lucide-react'
@@ -35,6 +37,11 @@ export default function Escritorio() {
     if (perfil.email && !perfil.oficina) buscarInvitaciones()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [perfil.plantillas])
+
+  // la semana se pone al día sola: una audiencia o plazo que se agrega desde otro equipo aparece sin recargar
+  useRefresco(() => {
+    if (perfil.propios) api.get<Fecha[]>('/api/agenda').then(setSemana).catch(() => {})
+  })
 
   const nombre = perfil.nombre.split(/\s+/)[0] ?? ''
   // lo de la semana: la agenda y, en las cuentas con plantillas, las audiencias del historial de reportes
@@ -160,6 +167,10 @@ export default function Escritorio() {
           )}
         </Seccion>
 
+      </div>
+
+      <div className="mt-6">
+        <AccesosDirectos />
       </div>
 
       {/* la misma ventana de Mi cuenta → Apariencia, abierta desde el mosaico «Cambiar los colores» */}

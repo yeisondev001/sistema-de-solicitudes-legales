@@ -25,17 +25,21 @@ export function BurbujaUsuario({ texto }: { texto: string }) {
  * cambio, lo vuelve a marcar en la hoja). Si ofreció modelos para un escrito, van con sus botones.
  */
 export function Burbuja({
-  turno, alVerEscrito, esUltimoCambio = false, modelos,
+  turno, alVerEscrito, esUltimoCambio = false, modelos, derogadas,
 }: {
   turno: Turno
   alVerEscrito?: () => void
   esUltimoCambio?: boolean
+  /** el escrito cita normas derogadas: cambiarlas por las vigentes o dejarlas */
+  derogadas?: { ocupado: boolean; alCambiar: () => void; alDejar: () => void }
   /** qué hacer con los modelos que ofrece: verlos, usar uno o redactarlo sin modelo */
   modelos?: {
     ocupado: boolean
     alVer: (m: Modelo) => void
     alUsar: (m: Modelo) => void
     alSinModelo: (pedido: string) => void
+    /** solo con un borrador del abogado */
+    alUsarExacto?: (m: Modelo) => void
   }
 }) {
   const citadas = new Set(turno.citadas ?? [])
@@ -104,8 +108,19 @@ export function Burbuja({
             alVer={modelos.alVer}
             alUsar={modelos.alUsar}
             alSinModelo={turno.pedido ? () => modelos.alSinModelo(turno.pedido!) : undefined}
+            alUsarExacto={turno.pedido === 'borrador' ? modelos.alUsarExacto : undefined}
           />
         ) : null}
+        {derogadas && (
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-11" disabled={derogadas.ocupado} onClick={derogadas.alCambiar}>
+              Sí, cámbielas por las vigentes
+            </Button>
+            <Button variant="outline" className="h-11 border-regla text-ink" disabled={derogadas.ocupado} onClick={derogadas.alDejar}>
+              Dejarlas así
+            </Button>
+          </div>
+        )}
         {turno.escrito && alVerEscrito && (
           <Button variant="outline" className="h-11 border-regla text-ink" onClick={alVerEscrito}>
             <FilePen className="text-marca-texto" />

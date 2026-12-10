@@ -1,0 +1,17 @@
+{
+  "id": "/reporte-audiencia",
+  "name": "Reporte de audiencia · Papiniano",
+  "short_name": "Reporte",
+  "description": "Cuente por voz qué pasó en la audiencia: Papiniano lo guarda en el expediente y pone las fechas en su agenda.",
+  "lang": "es-DO",
+  "start_url": "/reporte-audiencia?desde=icono",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8F4EC",
+  "theme_color": "#3E2C20",
+  "icons": [
+    { "src": "/icono-reporte-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-reporte-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-reporte-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

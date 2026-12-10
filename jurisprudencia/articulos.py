@@ -86,6 +86,13 @@ def quitar(texto: str, malas: list) -> str:
     return texto
 
 
+def derogadas(texto: str) -> list:
+    """Las citas del texto que nombran una norma derogada («el artículo 309 del Código Penal derogado»): la norma
+    sigue guardada en la base solo para esto, para avisarle al abogado dónde su escrito cita algo que ya no rige."""
+    return list(dict.fromkeys(x["texto"] for x in citas(texto)
+                              if x["claves"] and any(leyes.es_derogada(c) for c in x["claves"])))
+
+
 def claves_de(texto: str) -> set:
     """Las claves de los artículos que cita un texto (para dejar exentas las del escrito que ya estaba)."""
     return {c for x in citas(texto) if x["claves"] for c in x["claves"]}

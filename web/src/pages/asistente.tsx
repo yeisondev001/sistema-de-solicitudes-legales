@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { FilePen, FileStack, FolderClosed, History, Loader2, MessageSquarePlus, SendHorizontal, Trash2, Volume2, VolumeX } from 'lucide-react'
+import {
+  FilePen, FileStack, FileUp, FolderClosed, History, Loader2, MessageSquarePlus, Paperclip, SendHorizontal, Trash2, Volume2, VolumeX, X,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { ElegirExpediente, type Caso } from '@/components/elegir-expediente'
-import { PanelEscrito } from '@/components/escrito'
+import { guardarDatosDelEscrito, PanelEscrito } from '@/components/escrito'
 import { GaleriaModelos, VistaModelo } from '@/components/modelos'
+import { SubirModelo, type Borrador } from '@/components/mis-modelos'
 import { NOMBRE_ASISTENTE, Papiniano } from '@/components/papiniano'
 import { Burbuja, BurbujaUsuario } from '@/components/respuesta'
 import {
@@ -13,10 +16,12 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
-import { api, ErrorApi, preguntarAlAsistente } from '@/lib/api'
+import { api, ErrorApi, leerParaRedactar, mejorarEscrito, preguntarAlAsistente, sugerirModelosParaBorrador, type DocumentoLeido } from '@/lib/api'
 import { hablar, useVozAutomatica } from '@/lib/dictado'
+import { titulo as tituloDelEscrito } from '@/lib/escrito'
 import { useAncho } from '@/lib/pantalla'
 import { useSesion } from '@/lib/sesion'
 import type { Conversacion, Escrito, Expediente, Modelo, Turno } from '@/lib/tipos'
@@ -32,6 +37,7 @@ const EJEMPLOS = [
 
 /** Desde este ancho el escrito va al lado de la conversación; más angosto, en su propia pestaña */
 const ANCHO_LADO_A_LADO = 1200
+const MAX_MB_ESCRITO = 20
 
 /**
  * Lo que el abogado corrige a mano en el escrito se guarda en este equipo mientras no lo guarde: si cambia
@@ -94,6 +100,36 @@ export default function Asistente() {
   const [pulso, setPulso] = useState(0)
   const [galeria, setGaleria] = useState(false)
   const [viendo, setViendo] = useState<Modelo | null>(null)
+  // «Guardar como modelo»: el escrito de la hoja, listo para revisar y guardar
+  const [modeloNuevo, setModeloNuevo] = useState<Borrador | null>(null)
+  const [espaciosModelos, setEspaciosModelos] = useState<{ quedan: number; limite: number } | null>(null)
+  const [catalogoModelos, setCatalogoModelos] = useState<{ grupos: Record<string, string>; materias: Record<string, string> }>({
+    grupos: {}, materias: {},
+  })
+
+  async function guardarComoModelo(texto: string) {
+    try {
+      const c = await api.get<{ propios: unknown[]; limite: number; grupos: Record<string, string>; materias: Record<string, string> }>('/api/modelos')
+      const quedan = c.limite - c.propios.length
+      if (quedan <= 0) {
+        toast.error(`Ya tiene ${c.limite} modelos. Borre alguno en «Modelos» para guardar otro.`)
+        return
+      }
+      setEspaciosModelos({ quedan, limite: c.limite })
+      setCatalogoModelos({ grupos: c.grupos, materias: c.materias })
+      setModeloNuevo({ nombre: tituloDelEscrito(texto).slice(0, 120), grupo: '', materia: '', texto })
+    } catch (e) {
+      toast.error((e as ErrorApi).message)
+    }
+  }
+  // el escrito que arrastró para que Papiniano se lo mejore (ya sin los datos de las personas)
+  const [adjunto, setAdjunto] = useState<DocumentoLeido | null>(null)
+  // el borrador ya enviado que espera que el abogado escoja el modelo (o ninguno)
+  const [eligiendo, setEligiendo] = useState<{ doc: DocumentoLeido; indicaciones: string } | null>(null)
+  const [verOculto, setVerOculto] = useState(false)
+  const [leyendoAdjunto, setLeyendoAdjunto] = useState(false)
+  const [arrastrando, setArrastrando] = useState(false)
+  const campoArchivo = useRef<HTMLInputElement>(null)
   // la conversación donde se acaba de poner un modelo: su hoja abre los datos por llenar
   const [datosPara, setDatosPara] = useState<number | null | undefined>(undefined)
   const ancha = useAncho(ANCHO_LADO_A_LADO)
@@ -237,8 +273,99 @@ export default function Asistente() {
   const accionesModelos = {
     ocupado,
     alVer: setViendo,
-    alUsar: usarModelo,
-    alSinModelo: (pedido: string) => enviar(pedido, 'ninguno'),
+    alUsar: (m: Modelo) => (eligiendo ? mejorar(eligiendo.indicaciones, m.clave, eligiendo.doc) : usarModelo(m)),
+    alUsarExacto: (m: Modelo) => eligiendo && mejorar(eligiendo.indicaciones, `exacto:${m.clave}`, eligiendo.doc),
+    alSinModelo: (pedido: string) => (eligiendo ? mejorar(eligiendo.indicaciones, 'ninguno', eligiendo.doc) : enviar(pedido, 'ninguno')),
+  }
+
+  /** Lee el Word o PDF que arrastró (o eligió) y le quita los datos de las personas; no usa la IA todavía */
+  async function adjuntar(archivo: File | undefined) {
+    if (!archivo || ocupado || leyendoAdjunto) return
+    if (!/\.(pdf|docx)$/i.test(archivo.name)) {
+      toast.error('Suba su escrito en Word (.docx) o en PDF. Si es un .doc, ábralo en Word y guárdelo como .docx.')
+      return
+    }
+    if (archivo.size > MAX_MB_ESCRITO * 1024 * 1024) {
+      toast.error(`«${archivo.name}» pesa más de ${MAX_MB_ESCRITO} MB.`)
+      return
+    }
+    setLeyendoAdjunto(true)
+    try {
+      setAdjunto(await leerParaRedactar(archivo))
+    } catch (e) {
+      toast.error((e as ErrorApi).message)
+    } finally {
+      setLeyendoAdjunto(false)
+    }
+  }
+
+  /** Papiniano mejora el escrito adjunto y lo deja en la hoja de una conversación nueva (su borrador queda en «Deshacer») */
+  async function mejorar(indicaciones: string, modelo?: string, escrito?: DocumentoLeido) {
+    const doc = escrito ?? adjunto
+    if (!doc || pendiente) return
+    setAdjunto(null)
+    setEligiendo(null)
+    setTexto('')
+    if (!escrito) setMensajes((m) => [...m, { rol: 'usuario', texto: textoDelPedido(doc, indicaciones) }])
+    else setMensajes((m) => [...m, { rol: 'usuario', texto: modelo?.startsWith('exacto:') ? 'Déjelo exactamente como el modelo.' : modelo && modelo !== 'ninguno' ? 'Combínelo con ese modelo.' : 'Sin modelo, con mi formato.' }])
+    setPendiente('Leyendo su escrito…')
+    try {
+      const r = await mejorarEscrito({ texto: doc.texto, nombre: doc.nombre, indicaciones, modelo }, setPendiente)
+      // los nombres y cédulas que se quitaron quedan en este equipo y se vuelven a poner al descargar
+      guardarDatosDelEscrito(perfil.id, r.conv_id, { ...doc.mapa, ...(r.mapa ?? {}) })
+      cargarLista()
+      refrescar()
+      navegar(`/papiniano/${r.conv_id}`, { replace: true })
+    } catch (e) {
+      setMensajes((m) => [...m, { rol: 'asistente', texto: (e as ErrorApi).message }])
+      setAdjunto(doc)   // no pierde el escrito: puede intentarlo otra vez
+    } finally {
+      setPendiente(null)
+    }
+  }
+
+  const textoDelPedido = (doc: DocumentoLeido, indicaciones: string) =>
+    `Mejorar mi escrito «${doc.nombre}»${indicaciones ? `\n\n${indicaciones}` : ''}`
+
+  /** Con el escrito adjunto, primero Papiniano propone el modelo que más se parece y el abogado lo confirma con un clic */
+  async function proponerModelo(indicaciones: string) {
+    const doc = adjunto
+    if (!doc || pendiente) return
+    setAdjunto(null)
+    setTexto('')
+    setMensajes((m) => [...m, { rol: 'usuario', texto: textoDelPedido(doc, indicaciones) }])
+    setPendiente('Leyendo su escrito…')
+    let sugeridos: Modelo[] = []
+    try {
+      sugeridos = (await sugerirModelosParaBorrador({ texto: doc.texto, nombre: doc.nombre, indicaciones })).modelos
+    } catch {
+      /* sin sugerencia: se mejora con su propio formato */
+    }
+    setPendiente(null)
+    if (!sugeridos.length) {
+      mejorar(indicaciones, undefined, doc)
+      return
+    }
+    setEligiendo({ doc, indicaciones })
+    setMensajes((m) => [
+      ...m,
+      {
+        rol: 'asistente',
+        modelos: sugeridos,
+        pedido: 'borrador',
+        texto:
+          (sugeridos.length === 1
+            ? 'Leí su escrito y hay un modelo que se parece. ¿Lo combino con ese modelo?'
+            : `Leí su escrito y hay ${sugeridos.length} modelos que se parecen. ¿Lo acomodo con uno?`) +
+          ' El modelo es una guía: conservo lo que usted escribió y le agrego lo que le falta. Si prefiere, lo dejo exactamente como el modelo o lo mejoro con su propio formato.',
+      },
+    ])
+  }
+
+  /** Enter o el botón: si hay un escrito adjunto se propone el modelo; si no, es una consulta */
+  function mandar() {
+    if (adjunto) proponerModelo(texto.trim())
+    else enviar(texto)
   }
 
   async function borrar(c: Conversacion) {
@@ -259,6 +386,9 @@ export default function Asistente() {
   const enEscrito = conPestanas && vista === 'escrito'
   // la respuesta que hizo el último cambio al escrito: su botón lleva a ese cambio
   const ultimoCambio = mensajes.findLastIndex((t) => t.escrito)
+  // el último aviso de normas derogadas, mientras el abogado no haya decidido
+  const ultimoAviso = mensajes.findLastIndex((t) => t.rol === 'asistente' && t.texto.includes('El escrito cita normas derogadas'))
+  const [avisoAtendido, setAvisoAtendido] = useState<string | null>(null)
 
   const panel = (
     <PanelEscrito
@@ -275,6 +405,7 @@ export default function Asistente() {
       pulso={pulso}
       pedirDatos={datosPara !== undefined && datosPara === convId}
       alPedirDatos={() => setDatosPara(undefined)}
+      alGuardarModelo={perfil.propios ? guardarComoModelo : undefined}
     />
   )
 
@@ -294,6 +425,18 @@ export default function Asistente() {
                 key={n}
                 turno={t}
                 esUltimoCambio={n === ultimoCambio}
+                derogadas={
+                  n === ultimoAviso && n === mensajes.length - 1 && avisoAtendido !== `${convId}-${n}`
+                    ? {
+                        ocupado: escribiendo || Boolean(pendiente),
+                        alCambiar: () => {
+                          setAvisoAtendido(`${convId}-${n}`)
+                          enviar('Sí, cambie las citas derogadas por las vigentes.')
+                        },
+                        alDejar: () => setAvisoAtendido(`${convId}-${n}`),
+                      }
+                    : undefined
+                }
                 modelos={accionesModelos}
                 alVerEscrito={escrito && (!alLado || n === ultimoCambio) ? () => verEscrito(n === ultimoCambio) : undefined}
               />
@@ -325,9 +468,17 @@ export default function Asistente() {
                 </button>
               ))}
             </div>
-            <Button variant="outline" className="h-11 self-start border-regla text-ink" onClick={() => setGaleria(true)}>
-              <FileStack className="text-marca-texto" /> Ver los modelos de escritos
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" className="h-11 border-regla text-ink" onClick={() => campoArchivo.current?.click()}>
+                <Paperclip className="text-marca-texto" /> Mejorar un escrito mío
+              </Button>
+              <Button variant="outline" className="h-11 border-regla text-ink" onClick={() => setGaleria(true)}>
+                <FileStack className="text-marca-texto" /> Ver los modelos de escritos
+              </Button>
+            </div>
+            <p className="-mt-3 text-[0.88rem] text-ink-soft">
+              También puede arrastrar aquí su borrador en Word o PDF y pedirme que lo mejore.
+            </p>
           </>
         )}
         {pendiente && (
@@ -386,7 +537,30 @@ export default function Asistente() {
   const corto = 'text-[0.72rem] leading-none font-normal sm:hidden'
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div
+      className="relative flex min-h-0 flex-1"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setArrastrando(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastrando(false)
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        setArrastrando(false)
+        adjuntar(e.dataTransfer.files[0])
+      }}
+    >
+      {arrastrando && (
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-marca bg-background/90 px-6 text-center">
+          <FileUp className="size-12 text-marca-texto" />
+          <p className="font-heading text-2xl text-ink">Suelte aquí su escrito</p>
+          <p className="text-ink-soft">Word o PDF. Papiniano se lo mejora con las leyes y sentencias de la biblioteca.</p>
+        </div>
+      )}
       <aside className={cn('hidden w-72 shrink-0 flex-col border-r border-papel-borde bg-card/40', !alLado && 'xl:flex')}>
         <p className="px-5 pt-6 pb-3 text-[0.85rem] font-bold tracking-wide text-ink-soft">CONVERSACIONES</p>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">{listaConversaciones}</div>
@@ -507,12 +681,63 @@ export default function Asistente() {
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault()
-            enviar(texto)
+            mandar()
           }}
           className="border-t border-papel-borde bg-background"
         >
           <div className="mx-auto max-w-3xl px-4 pt-3 pb-2 md:px-8">
+            {(adjunto || leyendoAdjunto) && (
+              <p className="mb-2 flex items-center gap-2 rounded-xl border border-regla bg-card px-3 py-2 text-[0.92rem] text-ink">
+                {leyendoAdjunto ? (
+                  <>
+                    <Loader2 className="size-4 shrink-0 animate-spin text-marca-texto" /> Leyendo su escrito…
+                  </>
+                ) : (
+                  <>
+                    <Paperclip className="size-4 shrink-0 text-marca-texto" />
+                    <span className="min-w-0 flex-1 truncate">{adjunto?.nombre}</span>
+                    <button
+                      type="button"
+                      onClick={() => setVerOculto(true)}
+                      className="shrink-0 rounded-md px-2 py-1 text-[0.85rem] font-bold text-marca-texto hover:bg-muted"
+                    >
+                      Revisar lo que se envía
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjunto(null)}
+                      aria-label="Quitar el escrito"
+                      className="rounded-full p-1 text-ink-soft hover:bg-muted"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
             <div className="flex items-end gap-2">
+              <input
+                ref={campoArchivo}
+                type="file"
+                hidden
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(e) => {
+                  adjuntar(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-grande"
+                className="shrink-0 rounded-full text-ink-soft"
+                disabled={ocupado || leyendoAdjunto}
+                onClick={() => campoArchivo.current?.click()}
+                aria-label="Adjuntar mi escrito para que Papiniano lo mejore"
+                title="Adjuntar mi escrito (Word o PDF) para que Papiniano lo mejore"
+              >
+                <Paperclip />
+              </Button>
               <Textarea
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
@@ -520,10 +745,16 @@ export default function Asistente() {
                   // Enter manda; Mayús+Enter baja de renglón
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
-                    enviar(texto)
+                    mandar()
                   }
                 }}
-                placeholder={escrito ? 'Pídale un cambio al escrito o haga una consulta…' : 'Escriba su consulta…'}
+                placeholder={
+                  adjunto
+                    ? '¿Qué quiere que mejore? (opcional)'
+                    : escrito
+                      ? 'Pídale un cambio al escrito o haga una consulta…'
+                      : 'Escriba su consulta…'
+                }
                 aria-label="Su consulta"
                 rows={1}
                 className="max-h-48 min-h-12 resize-none rounded-3xl bg-card px-5 py-3 text-base md:text-base"
@@ -532,7 +763,7 @@ export default function Asistente() {
                 type="submit"
                 size="icon-grande"
                 className="shrink-0 rounded-full"
-                disabled={Boolean(pendiente) || correccion !== null}
+                disabled={Boolean(pendiente) || correccion !== null || leyendoAdjunto}
                 aria-label="Enviar"
               >
                 <SendHorizontal />
@@ -541,6 +772,8 @@ export default function Asistente() {
             <p className="mt-2 text-[0.8rem] text-ink-soft italic">
               {correccion !== null
                 ? 'Guarde o cancele la corrección a mano para pedirle cambios a Papiniano.'
+                : adjunto
+                  ? 'Los nombres, cédulas y domicilios de su escrito no se mandan a la IA: van como datos por llenar.'
                 : enEscrito
                   ? 'No escriba aquí nombres ni cédulas del cliente: van en «Por llenar».'
                   : 'Herramienta de apoyo: verifique cada cita en la fuente antes de usarla. No escriba datos personales de clientes en la consulta.'}
@@ -572,6 +805,39 @@ export default function Asistente() {
           alElegir={(c) => {
             setCaso(c)
             setElegirCaso(false)
+          }}
+        />
+      )}
+
+      <Dialog open={verOculto && Boolean(adjunto)} onOpenChange={setVerOculto}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl font-medium">Lo que se envía a la IA</DialogTitle>
+            <DialogDescription>
+              {Object.keys(adjunto?.cuenta ?? {}).length
+                ? `Oculté: ${Object.entries(adjunto?.cuenta ?? {}).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ')}. `
+                : 'No encontré datos personales que ocultar. '}
+              Revise el texto: si ve un nombre, una empresa o un número de expediente sin ocultar, quite el archivo y
+              corríjalo en su Word antes de subirlo. Los hechos, fechas y montos sí se envían.
+            </DialogDescription>
+          </DialogHeader>
+          <pre className="whitespace-pre-wrap rounded-lg border border-regla bg-card p-3 font-sans text-[0.92rem] text-ink">
+            {adjunto?.texto}
+          </pre>
+        </DialogContent>
+      </Dialog>
+
+      {modeloNuevo && (
+        <SubirModelo
+          borrador={modeloNuevo}
+          grupos={catalogoModelos.grupos}
+          materias={catalogoModelos.materias}
+          aviso={espaciosModelos ? `Le quedan ${espaciosModelos.quedan} de ${espaciosModelos.limite} espacios para modelos.` : undefined}
+          alCerrar={() => setModeloNuevo(null)}
+          alGuardar={() => {
+            setModeloNuevo(null)
+            const q = (espaciosModelos?.quedan ?? 1) - 1
+            toast.success(`Guardado en «Mis modelos». Le quedan ${q} espacios.`)
           }}
         />
       )}

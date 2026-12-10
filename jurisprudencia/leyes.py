@@ -107,6 +107,29 @@ for _archivo, _corto, _nombre, _materia, _alias in [
 ]:
     NORMAS.append({"corto": _corto, "nombre": _nombre, "fecha": "", "materia": _materia, "alias": _alias,
                    "archivo": _archivo, "url": _REPO + _archivo})
+# Normas que ya no rigen. Siguen guardadas en la base, pero NO se presentan como respuesta: el chat y los escritos
+# usan la norma vigente. Sirven para detectar citas derogadas en un escrito y avisarle al abogado (ver
+# articulos.derogadas) y para los hechos de antes de la nueva ley, cuando el abogado la pide por su nombre.
+DEROGADAS = ("Código Penal (derogado)",)
+# el abogado pide la norma derogada por su nombre: entonces sí se busca en ella
+_PIDE_DEROGADA = re.compile(r"derogad|c[óo]digo penal (?:anterior|viejo|de 1884)|\b1884\b|ley (?:anterior|vieja)", re.I)
+
+
+def _plano(t: str) -> str:
+    return (t or "").upper().translate(str.maketrans("ÁÉÍÓÚÜ", "AEIOUU"))
+
+
+def es_derogada(numero: str) -> bool:
+    """¿Este número («Código Penal (derogado), art. 309») es de una norma que ya no rige?"""
+    n = _plano(numero)
+    return any(n.startswith(_plano(d)) for d in DEROGADAS)
+
+
+def pide_derogada(texto: str) -> bool:
+    """¿El abogado pregunta por la norma derogada («el código penal anterior», «derogado», «1884»)?"""
+    return bool(_PIDE_DEROGADA.search(texto or ""))
+
+
 for _c in ("Ley 64-00", "Código Penal (derogado)"):   # páginas fuera de orden o artículos derogados (362-366)
     NORMAS[[n["corto"] for n in NORMAS].index(_c)]["orden_libre"] = True
 # después del art. 738 el PDF del Código de Trabajo sigue con notas, índice y otras normas

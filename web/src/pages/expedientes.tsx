@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, FileText, Lock, MessageSquare, PencilLine, Plus, Search, Trash2, X } from 'lucide-react'
+import { ChevronLeft, FileText, Lock, Mic, MessageSquare, PencilLine, Plus, Search, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Campo, CampoResponsable, DialogoFecha, ENTRADA, RenglonFecha, SinExpedientes, aBorrador, fechaNueva,
@@ -9,6 +9,7 @@ import {
 import { Cargando } from '@/components/cargando'
 import { TituloSala } from '@/components/oficina'
 import { Papiniano } from '@/components/papiniano'
+import { DialogoReporte, ReportesGuardados } from '@/components/reporte-audiencia'
 import { Renglon, Seccion } from '@/components/seccion'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -107,6 +108,9 @@ function Lista() {
         titulo="Expedientes"
         sub={lista ? `${activos} activo${activos === 1 ? '' : 's'}${perfil.oficina ? ' en la oficina' : ''}` : undefined}
       >
+        <Button size="grande" variant="outline" className="border-regla" onClick={() => navegar('/reporte-audiencia')}>
+          <Mic /> Reporte de audiencia
+        </Button>
         <Button size="grande" onClick={() => setNuevo(true)}>
           <Plus /> Nuevo expediente
         </Button>
@@ -216,6 +220,7 @@ function Detalle({ id }: { id: number }) {
   const [editando, setEditando] = useState(false)
   const [fecha, setFecha] = useState<BorradorFecha | null>(null)
   const [agregarDoc, setAgregarDoc] = useState(false)
+  const [reportando, setReportando] = useState(false)
 
   const cargar = useCallback(() => {
     api.get<Expediente>(`/api/expedientes/${id}`).then(setX).catch((e: ErrorApi) => {
@@ -303,6 +308,23 @@ function Detalle({ id }: { id: number }) {
 
           <section className="rounded-2xl border border-papel-borde bg-card p-5 md:p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="font-heading text-[1.35rem] font-medium text-ink">Reportes de audiencia</h2>
+              <Button variant="ghost" className="-my-2 h-11 text-marca-texto" onClick={() => setReportando(true)}>
+                <Mic /> Nuevo reporte
+              </Button>
+            </div>
+            {x.reportes.length ? (
+              <ReportesGuardados x={x} alCambiar={setX} />
+            ) : (
+              <p className="text-ink-soft">
+                Después de cada audiencia, cuente qué pasó (puede hablarlo). Papiniano guarda el reporte aquí y pone en su
+                agenda la próxima audiencia y los plazos.
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-papel-borde bg-card p-5 md:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="font-heading text-[1.35rem] font-medium text-ink">Escritos y conversaciones</h2>
               <Button variant="ghost" className="-my-2 h-11 text-marca-texto" onClick={() => navegar(`/papiniano?expediente=${x.id}`)}>
                 <MessageSquare /> Nueva consulta
@@ -367,7 +389,8 @@ function Detalle({ id }: { id: number }) {
             <span>
               Los datos del cliente y del caso se guardan en {perfil.oficina ? 'su oficina de ' : 'su cuenta de '}Papiniano y{' '}
               <strong className="text-ink">no se le mandan a la IA</strong> (Ley 172-13). Al consultar sobre este caso,
-              Papiniano solo recibe su pregunta.
+              Papiniano solo recibe su pregunta. En un reporte de audiencia, la IA lee lo que usted cuenta, pero sin
+              nombres ni datos de personas.
             </span>
           </p>
         </div>
@@ -394,6 +417,9 @@ function Detalle({ id }: { id: number }) {
             cargar()
           }}
         />
+      )}
+      {reportando && (
+        <DialogoReporte expediente={x} alCerrar={() => setReportando(false)} alGuardar={setX} />
       )}
       {agregarDoc && (
         <DialogoDocumento
