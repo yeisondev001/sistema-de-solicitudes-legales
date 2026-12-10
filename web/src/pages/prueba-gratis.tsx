@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronRight, Smartphone, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Smartphone, X } from 'lucide-react'
 import { AvisoTerminos, CabeceraPublica, EmpieceGratis, Antetitulo } from '@/components/publico'
 import { InterruptorCiclo } from '@/components/tarjeta-plan'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -25,7 +25,7 @@ import { planes, PRUEBA_INICIAL } from '@/pages/inicio'
  *   2. Un solo problema y su solución (lo pidió el dueño): el tiempo que se le va buscando sentencias y redactando
  *      (hoy / con Papiniano), Papiniano trabajando (primero en un monitor y después en un celular: «Y también lo puede
  *      hacer desde su celular») y el remate: usted se dedica a lo que de verdad importa, su cliente y su caso.
- *   3. Lo que dicen los colegas: en el celular se pasan de lado.
+ *   3. Lo que dicen los colegas: un carrusel que se mueve solo (uno a la vista, con flechas y puntos).
  *   4. Los planes, en tres filas: tocar una lleva a escoger su Gmail y de ahí a pagar.
  *   5. Tres dudas y el cierre con los 3 pasos.
  * Sin menú ni enlaces que lo saquen. Lo que se promete es solo lo que la app hace de verdad; la garantía es la de
@@ -195,35 +195,8 @@ export default function PruebaGratis() {
           </div>
         </section>
 
-        {/* lo que dicen los colegas que ya lo usaron. En el celular se pasan de lado (uno a la vista y el borde del
-            siguiente): los cuatro seguidos eran dos pantallas */}
-        {TESTIMONIOS.length > 0 && (
-          <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-5 md:space-y-9')}>
-            <Encabezado antetitulo="LO QUE DICEN LOS ABOGADOS" titulo="Colegas que ya lo usaron." />
-            <div
-              role="region"
-              aria-label="Testimonios"
-              tabIndex={0}
-              className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
-            >
-              {TESTIMONIOS.map((t) => (
-                <figure
-                  key={t.nombre}
-                  className="flex w-[85%] shrink-0 snap-start flex-col gap-4 rounded-2xl border border-papel-borde bg-card p-5 md:w-auto md:p-7"
-                >
-                  <blockquote className="font-heading text-[1rem] leading-relaxed md:text-[1.2rem]">“{t.texto}”</blockquote>
-                  <figcaption className="mt-auto flex items-center gap-3">
-                    <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-panel font-heading font-semibold text-sobre-panel md:size-10">
-                      {inicial(t.nombre)}
-                    </span>
-                    <span className="font-bold">{t.nombre}</span>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-            <p aria-hidden className="text-[0.95rem] text-ink-soft md:hidden">Deslice para leer los {TESTIMONIOS.length} →</p>
-          </section>
-        )}
+        {/* lo que dicen los colegas que ya lo usaron (un carrusel: los cuatro seguidos eran dos pantallas en el celular) */}
+        {TESTIMONIOS.length > 0 && <Testimonios />}
 
         {/* los planes, para el que ya quiere pagar: tocar uno lleva a escoger su Gmail y de ahí a pagar */}
         <Planes anual={anual} setAnual={setAnual} prueba={prueba} />
@@ -380,6 +353,152 @@ function Planes({ prueba, anual, setAnual }: { prueba: Prueba; anual: boolean; s
       </div>
     </section>
   )
+}
+
+/**
+ * Lo que dicen los colegas, en un carrusel que se mueve solo (en el celular y en la computadora): un testimonio a la
+ * vista, todos del mismo alto, y debajo las flechas y un punto por testimonio (el del que se ve, alargado y en vino).
+ * Gira siempre: pasa al siguiente cada 6 s mientras está en pantalla, y después del último vuelve al primero. Solo se
+ * detiene con el mouse encima (para leerlo) y sigue al quitarlo. Si la persona lo pasa ella (con el dedo, las flechas o
+ * los puntos), sigue girando desde ahí.
+ */
+function Testimonios() {
+  const total = TESTIMONIOS.length
+  const { lista, actual, ir, gestos, mouse } = useCarrusel(total)
+  const tocar = (i: number) => ir((i + total) % total)
+  return (
+    <section id="testimonios" className={cn(SECCION, 'scroll-mt-20 space-y-5 md:space-y-9')}>
+      <Encabezado antetitulo="LO QUE DICEN LOS ABOGADOS" titulo="Colegas que ya lo usaron." />
+      <div className="space-y-3 md:max-w-[760px]" {...mouse}>
+        <div
+          ref={lista}
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Testimonios"
+          tabIndex={0}
+          {...gestos}
+          className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          {TESTIMONIOS.map((t, i) => (
+            <figure
+              key={t.nombre}
+              role="group"
+              aria-roledescription="testimonio"
+              aria-label={`${i + 1} de ${total}`}
+              className="flex w-full shrink-0 snap-start snap-always flex-col gap-4 rounded-2xl border border-papel-borde bg-card p-5 md:p-7"
+            >
+              <blockquote className="font-heading text-[1.05rem] leading-relaxed md:text-[1.2rem]">“{t.texto}”</blockquote>
+              <figcaption className="mt-auto flex items-center gap-3">
+                <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-panel font-heading font-semibold text-sobre-panel md:size-10">
+                  {inicial(t.nombre)}
+                </span>
+                <span className="font-bold">{t.nombre}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="flex items-center justify-between">
+          <Flecha atras onClick={() => tocar(actual - 1)} />
+          <div className="flex items-center">
+            {TESTIMONIOS.map((t, i) => (
+              <button
+                key={t.nombre}
+                type="button"
+                aria-label={`Ver el testimonio ${i + 1} de ${total}`}
+                aria-current={i === actual ? 'true' : undefined}
+                onClick={() => tocar(i)}
+                className="flex h-11 w-9 items-center justify-center"
+              >
+                <span
+                  className={cn(
+                    'h-2.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none',
+                    i === actual ? 'w-7 bg-marca' : 'w-2.5 bg-ink/30',
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <Flecha onClick={() => tocar(actual + 1)} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Flecha({ atras = false, onClick }: { atras?: boolean; onClick: () => void }) {
+  const Icono = atras ? ChevronLeft : ChevronRight
+  return (
+    <button
+      type="button"
+      aria-label={atras ? 'Testimonio anterior' : 'Testimonio siguiente'}
+      onClick={onClick}
+      className="flex size-11 shrink-0 items-center justify-center rounded-full border border-papel-borde bg-card text-ink"
+    >
+      <Icono className="size-5" aria-hidden />
+    </button>
+  )
+}
+
+const PASA_CADA_MS = 6000
+const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * El carrusel sobre el desplazamiento de lado del navegador (sin librerías: la página de los anuncios tiene que abrir
+ * rápido): cuál se ve sale de cuánto se desplazó, e `ir` lo lleva a uno. Pasa solo mientras está en pantalla; con la
+ * preferencia de «reducir movimiento» también pasa, pero salta sin deslizarse. Cada vez que cambia el que se ve (solo
+ * o porque la persona lo pasó), cuenta 6 s de nuevo.
+ *
+ * Solo lo detiene el mouse encima (`mouse`; solo el mouse: en el celular, un toque dejaría «encima» pegado hasta tocar
+ * en otro lado). Mientras un dedo está apoyado tampoco pasa, para no arrebatárselo a mitad del gesto; al soltarlo
+ * sigue. (Antes cualquier toque lo dejaba quieto para siempre, y como casi todos bajan con el dedo encima, no se movía.)
+ */
+function useCarrusel(total: number) {
+  const lista = useRef<HTMLDivElement>(null)
+  const [actual, setActual] = useState(0)
+  const [aLaVista, setALaVista] = useState(false)
+  const [encima, setEncima] = useState(false)   // el mouse está encima
+  const [dedo, setDedo] = useState(false)       // un dedo apoyado en el carrusel
+
+  // lo que avanza el desplazamiento de un testimonio al siguiente (su ancho más el espacio entre los dos)
+  const paso = (l: HTMLElement) => {
+    const [a, b] = l.children as unknown as HTMLElement[]
+    return b ? b.offsetLeft - a.offsetLeft : l.clientWidth
+  }
+
+  const ir = useCallback((i: number) => {
+    const l = lista.current
+    if (l) l.scrollTo({ left: i * paso(l), behavior: quieto() ? 'auto' : 'smooth' })
+  }, [])
+
+  useEffect(() => {
+    if (!lista.current) return
+    const mirador = new IntersectionObserver(([e]) => setALaVista(e.isIntersecting), { threshold: 0.6 })
+    mirador.observe(lista.current)
+    return () => mirador.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!aLaVista || encima || dedo) return
+    const t = setTimeout(() => ir((actual + 1) % total), PASA_CADA_MS)
+    return () => clearTimeout(t)
+  }, [aLaVista, encima, dedo, actual, total, ir])
+
+  const gestos = {
+    onScroll: () => {
+      const l = lista.current
+      if (l) setActual(Math.min(total - 1, Math.max(0, Math.round(l.scrollLeft / paso(l)))))
+    },
+    onTouchStart: () => setDedo(true),
+    onTouchEnd: () => setDedo(false),
+    onTouchCancel: () => setDedo(false),
+  }
+
+  const mouse = {
+    onPointerEnter: (e: React.PointerEvent) => e.pointerType === 'mouse' && setEncima(true),
+    onPointerLeave: (e: React.PointerEvent) => e.pointerType === 'mouse' && setEncima(false),
+  }
+
+  return { lista, actual, ir, gestos, mouse }
 }
 
 function Encabezado({ antetitulo, titulo, claro = false }: { antetitulo: string; titulo: string; claro?: boolean }) {

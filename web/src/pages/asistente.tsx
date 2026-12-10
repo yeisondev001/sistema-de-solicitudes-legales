@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Tabs as TabsPrimitive } from 'radix-ui'
 import {
-  FilePen, FileStack, FileUp, FolderClosed, History, Loader2, MessageSquarePlus, Paperclip, SendHorizontal, Trash2, Volume2, VolumeX, X,
+  FilePen, FileStack, FileUp, FolderClosed, History, Loader2, MessageSquarePlus, Paperclip, Plus, SendHorizontal, Trash2, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ElegirExpediente, type Caso } from '@/components/elegir-expediente'
@@ -21,7 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Textarea } from '@/components/ui/textarea'
 import { api, ErrorApi, leerParaRedactar, mejorarEscrito, preguntarAlAsistente, sugerirModelosParaBorrador, type DocumentoLeido } from '@/lib/api'
 import { hablar, useVozAutomatica } from '@/lib/dictado'
-import { titulo as tituloDelEscrito } from '@/lib/escrito'
+import { pideEscrito, titulo as tituloDelEscrito } from '@/lib/escrito'
 import { useAncho } from '@/lib/pantalla'
 import { useSesion } from '@/lib/sesion'
 import type { Conversacion, Escrito, Expediente, Modelo, Turno } from '@/lib/tipos'
@@ -97,6 +97,8 @@ export default function Asistente() {
   // en pantalla angosta se ve la conversación o el escrito; en ancha, el escrito se puede ocultar
   const [vista, setVista] = useState<'conversacion' | 'escrito'>('conversacion')
   const [oculto, setOculto] = useState(false)
+  // «Hacer un escrito» (o pidió uno con palabras): la hoja se abre al lado antes de que haya escrito
+  const [hojaPedida, setHojaPedida] = useState(false)
   const [pulso, setPulso] = useState(0)
   const [galeria, setGaleria] = useState(false)
   const [viendo, setViendo] = useState<Modelo | null>(null)
@@ -144,6 +146,7 @@ export default function Asistente() {
   // la última conversación que se pintó: así no se vuelve a leer la que se acaba de crear
   const anterior = useRef<number | null | undefined>(undefined)
   const fin = useRef<HTMLDivElement>(null)
+  const caja = useRef<HTMLTextAreaElement>(null)
 
   const cargarLista = useCallback(() => {
     api.get<Conversacion[]>('/api/conversaciones').then(setLista).catch(() => {})
@@ -159,6 +162,7 @@ export default function Asistente() {
     if (anterior.current === convId) return
     anterior.current = convId
     setVista('conversacion')
+    setHojaPedida(false)
     if (convId === null) {
       setMensajes([])
       setEscrito(null)
@@ -211,6 +215,12 @@ export default function Asistente() {
     setTexto('')
     setMensajes((m) => [...m, { rol: 'usuario', texto: q }])
     setPendiente('Pensando…')
+    // pidió un escrito con palabras («hágame una instancia…»): la hoja se abre ya, sin esperar la respuesta
+    const abrioHoja = !escrito && !modelo && pideEscrito(q)
+    if (abrioHoja) {
+      setHojaPedida(true)
+      verEscrito()
+    }
     try {
       const r = await preguntarAlAsistente(
         q,
@@ -233,6 +243,9 @@ export default function Asistente() {
           setDatosPara(r.conv_id ?? desde)
           verEscrito()
         }
+        // la hoja abierta sin escrito sigue abierta si le ofreció modelos; si contestó otra cosa, se cierra
+        const ofreceModelos = Boolean(r.turno.modelos?.length)
+        if (!r.escrito && !ofreceModelos) setHojaPedida(false)
         // en el celular se muestra donde quedó la respuesta: el escrito si lo cambió; si no, la conversación
         if (!ancha) setVista(r.escrito ? 'escrito' : 'conversacion')
       }
@@ -244,6 +257,7 @@ export default function Asistente() {
       refrescar() // el contador de consultas de la prueba
     } catch (e) {
       setMensajes((m) => [...m, { rol: 'asistente', texto: (e as ErrorApi).message }])
+      if (abrioHoja) setHojaPedida(false)
     } finally {
       setPendiente(null)
       setEscribiendo(false)
@@ -380,8 +394,61 @@ export default function Asistente() {
     }
   }
 
-  const hayEscrito = Boolean(escrito) || escribiendo
+  const hayEscrito = Boolean(escrito) || escribiendo || hojaPedida
   const alLado = hayEscrito && ancha && !oculto
+  // le acaba de ofrecer modelos: la hoja vacía le dice que elija uno en la conversación
+  const ofrecioModelos = Boolean(mensajes.at(-1)?.modelos?.length)
+
+  /** «Hacer un escrito»: abre la hoja al lado y deja la caja lista para decir cuál */
+  function hacerEscrito() {
+    if (escrito || escribiendo) {
+      verEscrito()
+      return
+    }
+    setHojaPedida(true)
+    verEscrito()
+    if (!texto.trim()) setTexto('Redácteme ')
+    // en el celular la caja queda debajo de la hoja: se enfoca igual para que escriba enseguida
+    setTimeout(() => {
+      const c = caja.current
+      if (!c) return
+      c.focus()
+      c.setSelectionRange(c.value.length, c.value.length)
+    })
+  }
+
+  // ya dijo qué escrito quiere y Papiniano lo está leyendo: la hoja no le vuelve a preguntar
+  const invitacion = pendiente ? (
+    <div className="hoja space-y-5 px-6 py-8 @2xl:px-14 @2xl:py-14">
+      <p className="flex items-center gap-2 text-ink">
+        <Loader2 className="size-4 animate-spin text-marca-texto" /> Un momento: Papiniano está leyendo su pedido…
+      </p>
+      <div className="space-y-4" aria-hidden>
+        {[40, 100, 92, 97, 60].map((w, i) => (
+          <div key={i} className="h-3.5 animate-pulse rounded bg-neutral-200" style={{ width: `${w}%` }} />
+        ))}
+      </div>
+    </div>
+  ) : (
+    <div className={cn('hoja space-y-5 px-6 py-8 @2xl:px-14 @2xl:py-14')}>
+      <p className="font-heading text-xl font-medium text-ink">
+        {ofrecioModelos ? 'Elija un modelo en la conversación' : '¿Qué escrito necesita?'}
+      </p>
+      <p className="text-ink">
+        {ofrecioModelos
+          ? 'Toque «Usar este modelo» en uno de los que le ofrecí y lo pongo aquí, con los datos por llenar. Si prefiere, pídamelo sin modelo y lo redacto yo.'
+          : 'Dígamelo abajo, con sus palabras: qué escrito es y de qué se trata. Por ejemplo, «Redácteme una demanda laboral por despido injustificado». Si tengo un modelo para eso se lo ofrezco; si no, lo redacto aquí y usted me dice qué cambiar.'}
+      </p>
+      <p className="text-[0.92rem] text-ink-soft">
+        No escriba nombres ni cédulas del cliente: al final los pone en «Datos por llenar» y no pasan por la IA.
+      </p>
+      {!ofrecioModelos && (
+        <Button variant="outline" className="h-11 border-regla text-ink" onClick={() => setGaleria(true)}>
+          <FileStack className="text-marca-texto" /> Ver los modelos de escritos
+        </Button>
+      )}
+    </div>
+  )
   const conPestanas = hayEscrito && !ancha
   const enEscrito = conPestanas && vista === 'escrito'
   // la respuesta que hizo el último cambio al escrito: su botón lleva a ese cambio
@@ -400,7 +467,9 @@ export default function Asistente() {
       borrador={correccion}
       setBorrador={setCorreccion}
       alCambiar={setEscrito}
-      alOcultar={ancha ? () => setOculto(true) : undefined}
+      // la hoja vacía (todavía sin escrito) se cierra del todo; con escrito, solo se oculta
+      alOcultar={ancha ? () => (escrito || escribiendo ? setOculto(true) : setHojaPedida(false)) : undefined}
+      invitacion={invitacion}
       compacto={!ancha}
       pulso={pulso}
       pedirDatos={datosPara !== undefined && datosPara === convId}
@@ -491,6 +560,12 @@ export default function Asistente() {
     </div>
   )
 
+  const nuevaConversacion = () => {
+    setListaAbierta(false)
+    navegar('/papiniano')
+  }
+  const sinNueva = !mensajes.length || Boolean(pendiente)
+
   const listaConversaciones = (
     <div className="flex flex-col gap-0.5">
       {lista.length ? (
@@ -502,6 +577,8 @@ export default function Asistente() {
               c.id === convId ? 'bg-muted' : 'hover:bg-muted/60',
             )}
           >
+            {/* el recorte a dos renglones va en el texto, no en el botón: con el relleno del botón el tercer
+                renglón se asomaba encima de la conversación de abajo */}
             <button
               type="button"
               disabled={Boolean(pendiente)}
@@ -509,9 +586,10 @@ export default function Asistente() {
                 setListaAbierta(false)
                 navegar(`/papiniano/${c.id}`)
               }}
-              className={cn('line-clamp-2 flex-1 px-3 py-2.5 text-left text-[0.92rem] text-ink', c.id === convId && 'font-bold')}
+              title={c.titulo}
+              className={cn('min-w-0 flex-1 px-3 py-2.5 text-left text-[0.92rem] leading-snug text-ink', c.id === convId && 'font-bold')}
             >
-              {c.titulo}
+              <span className="line-clamp-2 break-words">{c.titulo}</span>
             </button>
             <Button
               variant="ghost"
@@ -562,7 +640,20 @@ export default function Asistente() {
         </div>
       )}
       <aside className={cn('hidden w-72 shrink-0 flex-col border-r border-papel-borde bg-card/40', !alLado && 'xl:flex')}>
-        <p className="px-5 pt-6 pb-3 text-[0.85rem] font-bold tracking-wide text-ink-soft">CONVERSACIONES</p>
+        <div className="flex items-center justify-between gap-2 pt-4 pr-2 pb-2 pl-5">
+          <p className="text-[0.85rem] font-bold tracking-wide text-ink-soft">CONVERSACIONES</p>
+          <Button
+            variant="ghost"
+            size="icon-grande"
+            className="text-marca-texto"
+            disabled={sinNueva}
+            onClick={nuevaConversacion}
+            aria-label="Nueva conversación"
+            title="Nueva conversación"
+          >
+            <Plus />
+          </Button>
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">{listaConversaciones}</div>
       </aside>
 
@@ -577,7 +668,7 @@ export default function Asistente() {
               <div className="min-w-0">
                 <h1 className="truncate font-heading text-2xl font-medium text-ink">{NOMBRE_ASISTENTE}</h1>
                 {!alLado && (
-                  <p className="hidden text-[0.88rem] text-ink-soft sm:block">
+                  <p className="hidden text-[0.88rem] text-ink-soft xl:line-clamp-2">
                     Su asistente. Pregúntele como a un colega; cada respuesta cita sus fuentes.
                   </p>
                 )}
@@ -739,6 +830,7 @@ export default function Asistente() {
                 <Paperclip />
               </Button>
               <Textarea
+                ref={caja}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={(e) => {
@@ -769,6 +861,18 @@ export default function Asistente() {
                 <SendHorizontal />
               </Button>
             </div>
+            {/* el público no sabe que Papiniano redacta: se lo dice un botón al lado de la caja */}
+            {!hayEscrito && (
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-2 h-11 border-regla text-ink"
+                disabled={Boolean(pendiente)}
+                onClick={hacerEscrito}
+              >
+                <FilePen className="text-marca-texto" /> Hacer un escrito
+              </Button>
+            )}
             <p className="mt-2 text-[0.8rem] text-ink-soft italic">
               {correccion !== null
                 ? 'Guarde o cancele la corrección a mano para pedirle cambios a Papiniano.'
@@ -793,6 +897,11 @@ export default function Asistente() {
             <SheetTitle className="font-heading text-xl font-medium">Conversaciones</SheetTitle>
             <SheetDescription>Toque una para abrirla.</SheetDescription>
           </SheetHeader>
+          <div className="px-4 pb-2">
+            <Button variant="outline" className="h-11 w-full border-regla text-ink" disabled={sinNueva} onClick={nuevaConversacion}>
+              <Plus className="text-marca-texto" /> Nueva conversación
+            </Button>
+          </div>
           <div className="px-2 pb-6">{listaConversaciones}</div>
         </SheetContent>
       </Sheet>

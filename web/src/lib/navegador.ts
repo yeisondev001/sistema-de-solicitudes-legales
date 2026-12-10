@@ -1,4 +1,4 @@
-import { canal, urlGoogle } from '@/lib/canal'
+import { canal, deAnuncio, urlGoogle } from '@/lib/canal'
 
 /**
  * Los navegadores de adentro de las apps (Instagram, Facebook, TikTok…). Google no deja entrar con su cuenta desde ahí
@@ -47,6 +47,7 @@ export function direccionParaSeguir(plan?: PlanElegido): string {
   }
   const c = canal()
   if (c && !u.searchParams.has('utm_source')) u.searchParams.set('canal', c)
+  if (deAnuncio()) u.searchParams.set('anuncio', '1')
   return u.toString()
 }
 

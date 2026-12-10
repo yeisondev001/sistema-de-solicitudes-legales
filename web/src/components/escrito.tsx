@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BookmarkPlus, ChevronDown, Download, FileDown, FileText, Loader2, PanelRightClose, PencilLine, Undo2, UserRound,
 } from 'lucide-react'
@@ -162,7 +162,7 @@ export function Hoja({
  */
 export function PanelEscrito({
   escrito, convId, usuarioId, trabajando, borrador, setBorrador, alCambiar, alOcultar, compacto, pulso, pedirDatos = false,
-  alPedirDatos, alGuardarModelo,
+  alPedirDatos, alGuardarModelo, invitacion,
 }: {
   escrito: Escrito | null
   convId: number | null
@@ -182,6 +182,8 @@ export function PanelEscrito({
   alPedirDatos?: () => void
   /** «Guardar como modelo»: recibe el escrito con sus datos por llenar (nunca con los datos ya puestos) */
   alGuardarModelo?: (texto: string) => void
+  /** la hoja abierta antes de que haya escrito («Hacer un escrito»): qué hacer, en vez de la hoja en blanco */
+  invitacion?: ReactNode
 }) {
   const [delEscrito, setDelEscrito] = useState(() => (convId ? leer(claveDatos(usuarioId, convId)) : {}))
   const [delAbogado, setDelAbogado] = useState(() => leer(claveAbogado(usuarioId)))
@@ -198,7 +200,7 @@ export function PanelEscrito({
   const hoja = useRef<HTMLDivElement>(null)
 
   const texto = escrito?.texto ?? ''
-  const titulo = tituloDe(texto)
+  const titulo = texto || !invitacion ? tituloDe(texto) : 'Escrito nuevo'
   const datos: Record<string, string> = { [FECHA_DE_HOY]: fechaLarga(), ...delEscrito, ...delAbogado }
   // la fecha de hoy la pone la app: no se pide
   const todos = espacios(texto).filter((e) => e !== FECHA_DE_HOY)
@@ -456,6 +458,8 @@ export function PanelEscrito({
               </div>
             )}
           </>
+        ) : invitacion && !trabajando ? (
+          invitacion
         ) : (
           <div className={cn('hoja space-y-4', RELLENO)} aria-hidden>
             {[40, 100, 92, 97, 60, 100, 88].map((w, i) => (

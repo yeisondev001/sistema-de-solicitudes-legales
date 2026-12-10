@@ -97,6 +97,10 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
             Sus expedientes y su agenda: el nombre del cliente, el asunto, el número, el tribunal, la contraparte, las
             fechas y las notas que usted escribe. Estos datos no se le envían a la inteligencia artificial.
           </li>
+          <li>
+            Si conecta su Google Calendar: el permiso que Google nos da para poner su agenda en el calendario
+            «Papiniano» de su cuenta, y cuál es ese calendario (ver «Su agenda en su calendario»).
+          </li>
           <li>Cuántas consultas hace por día (para el límite de su plan).</li>
           <li>Si aceptó recibir novedades y promociones por correo, y la fecha en que lo aceptó o lo quitó.</li>
           <li>Si aceptó las cookies de publicidad (Meta), y la fecha en que lo aceptó o lo quitó.</li>
@@ -121,7 +125,8 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           (sin cookies y sin datos de quién visita), Sentry para avisarnos cuando algo falla (solo el error y la pantalla
           donde ocurrió, nunca lo que usted escribe o sube), Microsoft Clarity en las páginas públicas si usted lo
           acepta (ver «Cookies»), Meta (el Pixel de Instagram y Facebook) si usted lo acepta, para medir qué anuncios traen cuentas y pagos (ver «Cookies»), los servicios de inteligencia artificial que leen la consulta y las fuentes encontradas para
-          redactar la respuesta, Google para la entrada con su cuenta y Polar para los pagos. Por eso le pedimos
+          redactar la respuesta, Google para la entrada con su cuenta (y, si usted lo conecta, para poner su agenda en su
+          Google Calendar) y Polar para los pagos. Por eso le pedimos
           no escribir en las consultas datos personales de sus clientes.
         </p>
         <h2>Si trabaja en una oficina (plan Buffet)</h2>
@@ -131,6 +136,35 @@ const PAGINAS: Record<Pagina, { titulo: string; cuerpo: React.ReactNode }> = {
           usted decida compartir los ven los abogados de su oficina. Los expedientes y la agenda son de la oficina: los
           ven y los cambian todos sus abogados. Si sale de la oficina, todo lo suyo sigue en su cuenta, y los expedientes
           y la agenda se quedan en la oficina.
+        </p>
+        <h2>Su agenda en su calendario</h2>
+        <p>
+          Solo si usted lo pide desde la Agenda, sus fechas aparecen en el calendario de su celular o su computadora. Allá
+          se ve lo que usted anotó en cada fecha: el título, el día y la hora, el lugar, el cliente y el asunto del
+          expediente, las notas y, en una oficina, quién la lleva.
+        </p>
+        <p>
+          <b>Con el enlace</b> (iPhone, Outlook u otro calendario): su calendario lee la agenda desde un enlace secreto
+          suyo. Quien tenga ese enlace ve su agenda: no lo comparta. Si lo compartió por error, en la Agenda puede
+          cambiarlo y el anterior deja de funcionar.
+        </p>
+        <p>
+          <b>Con Google Calendar:</b> al conectarlo, Google le pide permiso para que {NOMBRE_APP} cree en su cuenta un
+          calendario aparte, llamado «Papiniano», y ponga, cambie y borre las fechas de su agenda solo en ese calendario.
+          Es el único permiso que pedimos: {NOMBRE_APP} no ve, no lee y no cambia sus otros calendarios ni sus otras
+          citas. Guardamos el permiso que Google nos da y cuál es ese calendario, solo para mantener al día sus fechas
+          allá. Eso no se usa para nada más: no se vende, no se comparte, no se usa para publicidad ni para entrenar
+          inteligencia artificial. Puede desconectarlo cuando quiera desde la Agenda («Desconectar»): se borra el
+          calendario «Papiniano» de su Google y el permiso; sus fechas siguen en {NOMBRE_APP}. También puede quitar el
+          permiso desde su cuenta de Google, en «Seguridad» → «Conexiones con apps y servicios de terceros».
+        </p>
+        <p>
+          El uso que hace {NOMBRE_APP} de la información que recibe de las API de Google, y su transferencia a cualquier
+          otra aplicación, cumple la{' '}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
+            Política de Datos del Usuario de los Servicios de API de Google
+          </a>
+          , incluidos los requisitos de Uso Limitado.
         </p>
         <h2>Cookies</h2>
         <p>

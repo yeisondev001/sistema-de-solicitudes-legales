@@ -155,6 +155,32 @@ def compra_confirmada(cuerpo: bytes) -> dict | None:
             "usuario_id": cliente.get("external_id")}
 
 
+def cobro(cuerpo: bytes) -> tuple | None:
+    """Cualquier cobro de verdad («order.paid» con monto mayor que cero, renovaciones incluidas): (número de cuenta, lo
+    que deja al mes en dólares, o None si no fue en dólares). Para saber quién paga y cuánto entra (cuentas.anotar_pago).
+    El monto es el neto (sin impuestos ni descuentos) y el anual se divide entre 12."""
+    try:
+        evento = json.loads(cuerpo)
+    except ValueError:
+        return None
+    if evento.get("type") != "order.paid":
+        return None
+    d = evento.get("data") or {}
+    centavos = next((d[k] for k in ("net_amount", "total_amount", "amount") if isinstance(d.get(k), (int, float))), None)
+    if d.get("paid") is False or not centavos or centavos <= 0:
+        return None
+    try:
+        uid = int((d.get("customer") or {}).get("external_id") or (d.get("metadata") or {}).get("usuario_id"))
+    except (TypeError, ValueError):
+        return None
+    producto = d.get("product") or {}
+    anual = (producto.get("recurring_interval") == "year"
+             or (producto.get("recurring_interval") is None and "anual" in str(producto.get("name") or "").lower()))
+    if str(d.get("currency") or "usd").lower() != "usd":
+        return uid, None
+    return uid, round(centavos / 100 / (12 if anual else 1), 2)
+
+
 async def meta_purchase(order_id: str, valor: float, moneda: str, plan: str, email: str | None, usuario_id: str | None):
     """Manda el Purchase a Meta. Nunca rompe el aviso de Polar: si algo falla, solo lo anota."""
     token = os.environ.get("META_CAPI_TOKEN", "").strip()

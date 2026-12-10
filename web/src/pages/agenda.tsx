@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarArrowUp, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DialogoFecha, RenglonFecha, SinExpedientes, aBorrador, fechaNueva, type BorradorFecha } from '@/components/agenda'
 import { Cargando } from '@/components/cargando'
+import { ConectarCalendario } from '@/components/conectar-calendario'
 import { TituloSala } from '@/components/oficina'
 import { Button } from '@/components/ui/button'
 import { api, type ErrorApi } from '@/lib/api'
@@ -13,6 +15,17 @@ import type { ExpedienteResumen, Fecha } from '@/lib/tipos'
 import { cn } from '@/lib/utils'
 
 const PROXIMOS_DIAS = 60
+
+// Al volver de «Conectar con Google Calendar» (servidor.py, _vuelta_calendario) llega ?google=conectado, cancelado o
+// error (con un código del motivo: los mensajes están aquí, para que nadie arme un enlace que muestre otro texto)
+const MOTIVOS_GOOGLE: Record<string, string> = {
+  incompleto: 'No se completó la conexión con Google. Intente otra vez.',
+  casilla:
+    'No quedó marcado el permiso del calendario. Toque «Conectar con Google Calendar» otra vez y deje marcada la casilla del calendario.',
+  google: 'Google no aceptó la conexión. Intente otra vez.',
+  calendario: 'Se conectó, pero no se pudo crear el calendario «Papiniano» en su Google. Vea el detalle en la ventana.',
+  'no-disponible': 'Todavía no se puede conectar Google Calendar.',
+}
 const SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
 /** El último día del mes de una fecha AAAA-MM-01 */
@@ -48,6 +61,27 @@ export default function Agenda() {
   const [mias, setMias] = useState(false)
   const [expedientes, setExpedientes] = useState<ExpedienteResumen[]>([])
   const [editando, setEditando] = useState<BorradorFecha | null>(null)
+  // la ventana para ver la agenda en el calendario de su celular (Google, iPhone, Outlook); se abre sola al volver de Google
+  const [params, setParams] = useSearchParams()
+  const vueltaGoogle = params.get('google')
+  const [conectando, setConectando] = useState(() => !!vueltaGoogle)
+  const dejarDeConectar = useCallback(() => setConectando(false), [])
+
+  useEffect(() => {
+    if (!vueltaGoogle) return
+    const id = 'google-calendario'   // un solo aviso aunque el efecto corra dos veces
+    if (vueltaGoogle === 'conectado')
+      toast.success('Listo: su agenda se está pasando a Google Calendar. En un minuto la ve allá, en el calendario «Papiniano».', {
+        id,
+        duration: 10000,
+      })
+    else if (vueltaGoogle === 'cancelado') toast('No se conectó: en Google no se dio el permiso.', { id })
+    else
+      toast.error(MOTIVOS_GOOGLE[params.get('motivo') ?? ''] ?? 'No se pudo conectar con Google Calendar. Intente otra vez en un momento.', {
+        id,
+      })
+    setParams({}, { replace: true })
+  }, [vueltaGoogle, params, setParams])
 
   // silencioso: al refrescar solo no se muestra ningún error (si no hay internet un minuto, no pasa nada)
   const cargar = useCallback((silencioso = false) => {
@@ -116,6 +150,10 @@ export default function Agenda() {
               ))}
             </div>
           )}
+          {/* en el celular va después de «Nueva fecha», que es lo que más se usa */}
+          <Button variant="outline" size="grande" className="border-regla max-sm:order-last" onClick={() => setConectando(true)}>
+            <CalendarArrowUp /> Pasarla a su calendario
+          </Button>
           <Button size="grande" onClick={() => setEditando(fechaNueva(dia && diasPara(dia) >= 0 ? dia : hoy))}>
             <Plus /> Nueva fecha
           </Button>
@@ -207,6 +245,7 @@ export default function Agenda() {
           }}
         />
       )}
+      {conectando && <ConectarCalendario alCerrar={dejarDeConectar} />}
     </div>
   )
 }

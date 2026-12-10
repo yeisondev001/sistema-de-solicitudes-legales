@@ -36,7 +36,7 @@ El primer usuario real es un abogado del área **Inmobiliario (Tierras)**, que e
 
 | Dónde | Variables |
 |---|---|
-| Render → Environment | `DATABASE_URL`, `JURIS_DATABASE_URL` (todas las bases de jurisprudencia en una, la principal primero), `IA_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CODIGO_INSTALACION`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Render → Environment | `DATABASE_URL`, `JURIS_DATABASE_URL` (todas las bases de jurisprudencia en una, la principal primero), `IA_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `CODIGO_INSTALACION`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIETO_API_TOKEN` (opcional: la clave de la API de seguimiento), `CALENDARIO_GOOGLE` (opcional: `todos` cuando Google apruebe el permiso del calendario; sin ella, «Conectar con Google Calendar» lo ve solo el administrador) |
 | GitHub → Settings → Secrets → Actions | `JURIS_DATABASE_URL` (principal), `JURIS_ARCHIVO_URLS` (los 4 archivos), `CF_ACCOUNT_ID`, `CF_API_TOKEN` |
 | Kaggle → Add-ons → Secrets | `JURIS_URLS` (todas las bases, igual que en Render) |
 
@@ -62,6 +62,23 @@ El primer usuario real es un abogado del área **Inmobiliario (Tierras)**, que e
 - **Planes:** todos menos el Básico (`servidor.con_expedientes`, 403 con aviso para pasar al plan Abogado). En la página pública el Básico dice que no los trae.
 - **Escritorio:** la tarjeta **Esta semana** (las fechas de los próximos 7 días); las cuentas con plantillas siguen viendo además las audiencias del historial de reportes.
 - **Topes:** 2.000 expedientes y 5.000 fechas por oficina o abogado (la base gratis es chica).
+- **La agenda en el calendario del celular (`calendario.py`, 5 dic):** en la Agenda, «Pasarla a su calendario» (`components/conectar-calendario.tsx`) le da a cada abogado un enlace secreto suyo, `/api/calendario/<clave>.ics` (`usuarios.calendario`, 32 bytes al azar; `cuentas.clave_calendario`). Se suscribe una vez y su calendario lo vuelve a leer solo:
+  - **Google Calendar:** el botón copia el enlace y abre «Agregar calendario → Desde URL» (`calendar.google.com/calendar/u/0/r/settings/addbyurl`); se hace desde una computadora (la app del celular no tiene esa opción) y después sale en el celular.
+  - **iPhone o Mac:** `webcal://…` abre «Suscribirse».
+  - **Outlook u otro:** copiar el enlace (no hay enlace directo documentado para Outlook).
+  - Es de **una sola vía** y **tarda**: Google y Outlook lo leen cuando quieren (horas, hasta un día; el .ics pide cada hora, pero Google no hace caso). La ventana lo dice, y cada fecha dice «Se cambia en Papiniano».
+  - Van las fechas desde 180 días atrás. Sin hora = todo el día; con hora, una hora (la agenda no guarda cuándo termina); hora de RD (UTC−4) pasada a UTC. En una oficina, `?mias=1` trae solo las que lleva él (la ventana lo elige; por defecto, las suyas).
+  - **Se sigue leyendo aunque la prueba o el plan terminen** (solo una cuenta desactivada da 404): borrarle a un abogado sus audiencias del celular por no pagar a tiempo le puede costar una audiencia, y fechas nuevas no puede agregar sin plan.
+  - **Sin el bloqueo por intentos fallidos:** los pedidos salen de las mismas direcciones de Google para miles de personas, y un enlace viejo pidiéndose a cada rato bloquearía a los demás. La clave larga es la protección.
+  - **Ley 172-13:** allá se ve el título, la hora, el lugar, el cliente del expediente y las notas; la ventana lo dice. «Cambiar el enlace» hace uno nuevo y el anterior deja de servir.
+- **Google Calendar al momento (`calendario_google.py`, 5 dic):** en la misma ventana, «Conectar con Google Calendar» reemplaza el pegar el enlace. Google le pide permiso y Papiniano crea en su Google un calendario aparte, **«Papiniano»**, donde cada cambio de la agenda llega en segundos (aviso un día y una hora antes; los de todo el día, a las 9:00 a. m. del día antes).
+  - **Permiso:** solo `calendar.app.created` (crear calendarios propios y manejar sus eventos; no ve los otros). Es **sensible**: hay que pedirle a Google la verificación (gratis; los «restringidos» son los que piden auditoría pagada). **Mientras no la apruebe, solo lo ve el administrador** (`calendario_google.disponible`); al aprobarla, en Render `CALENDARIO_GOOGLE=todos`.
+  - **En Google Cloud** (el mismo proyecto y cliente de «Entrar con Google»): activar **Google Calendar API**, y en la pantalla de consentimiento declarar el permiso `.../auth/calendar.app.created`. Usa la misma vuelta `/oauth_callback`: la cookie `google_para=calendario-mias|calendario-todas` la desvía a `_vuelta_calendario`, que vuelve a `/agenda?google=conectado|cancelado|error&motivo=<código>` (los mensajes están en `pages/agenda.tsx`, para que nadie arme un enlace que muestre otro texto).
+  - **Tabla `calendario_google`:** el refresh token (sin cifrar: solo sirve con `GOOGLE_CLIENT_SECRET`, que está en Render y no en la base), el id del calendario, `mias`, `pasado` (cuándo se pasó todo) y `error` (lo que la ventana le muestra: API sin activar, permiso quitado…).
+  - **Cada cambio** (crear, cambiar o borrar una fecha; cambiar o borrar un expediente) va de fondo (`BackgroundTasks` → `al_cambiar`): la pone o la quita en el calendario de cada abogado conectado que la ve (en una oficina, con «solo las mías», solo las que lleva él). Nunca demora ni rompe el guardar.
+  - **Pasar todo** (`pasar_todo`): al conectar, con «Volver a pasar todo», al cambiar «solo las mías», y solo al abrir la Agenda si hace más de 6 horas (cubre entrar o salir de una oficina, lo que se cambió o borró allá, un cambio perdido por un reinicio). Va desde hace 30 días; cada evento lleva id `papiniano<id>` y una huella, así solo manda lo que cambió y no duplica. Lo que el abogado agregue a mano en ese calendario no se toca. Si borró el calendario allá, se crea otro.
+  - **Desconectar:** borra el calendario «Papiniano» de su Google y le devuelve el permiso a Google (`/revoke`).
+  - **Privacidad:** la política tiene la sección «Su agenda en su calendario», con la declaración de **Uso Limitado** que pide Google. Los registros solo llevan el número de la cuenta, nunca el contenido de las fechas.
 - **Falta:** que Papiniano calcule los plazos (por ejemplo, un mes para apelar), con reglas en el código como las prestaciones; avisos por correo de lo que vence.
 
 ## Cómo funciona la jurisprudencia
@@ -450,6 +467,32 @@ El administrador baja la lista en Usuarios → «Correos para promociones» (`/a
 a Brevo o Mailchimp, que ponen el enlace de baja en cada correo; quien se da de baja allá queda bloqueado allá. Antes
 de la primera promoción, que un abogado lea la cláusula de Privacidad. Las cuentas de antes no aceptaron: no se les
 mandan promociones.
+
+## API de seguimiento de clientes (`seguimiento.py`, 5 dic)
+`GET /api/interno/usuarios`, **solo lectura**, para Prieto, el asistente del dueño que da seguimiento a los clientes:
+quién se registró y cuándo, su correo, plan y estado, cuántos días de prueba le quedan, si paga y cuánto usa la app.
+
+- **Clave:** cabecera `Authorization: Bearer <clave>`. La clave vive **solo** en la variable `PRIETO_API_TOKEN` de
+  Render; la genera el dueño y nunca va en el código ni en el chat. Sin la variable, la dirección da 404, como si no
+  existiera. Con una clave mala o sin clave, da 401 sin más detalle.
+- **Límites:** 30 consultas buenas por hora, después 429 (el contador está en memoria y se reinicia con Render). Las
+  fallidas no gastan esas 30; 6 fallos seguidos desde la misma conexión la frenan 15 minutos.
+- **`?desde=AAAA-MM-DD`:** filtra la lista por fecha de registro; el resumen siempre es de todos. Fechas en ISO 8601 con
+  la hora de Santo Domingo. Los administradores no salen.
+- **Privacidad (Ley 172-13):** solo conteos y marcas. Nunca el texto de las consultas o escritos, ni los clientes,
+  casos o fechas de la agenda. `uso_calculadora_prestaciones` sale vacío: la calculadora corre en el navegador y no se
+  anota por cuenta.
+- **Columnas nuevas de `usuarios`:**
+  - `vino_de_anuncio`: se marca al crear la cuenta si el enlace traía `utm_medium=anuncio` (`web/src/lib/canal.ts`).
+    Las cuentas de antes quedan vacías, porque no se sabe. El fbclid no se usa: Meta lo pone en todos los enlaces.
+  - `no_contactar`: casilla en el panel Usuarios.
+  - `ultimo_pago` y `pago_mensual_usd`: los anota el aviso de Polar en cada `order.paid` con monto, renovaciones
+    incluidas (`pagos.cobro`). El anual se divide entre 12.
+- **Estados:** `prueba`, `activo`, `vencido` (se le acabó la prueba o el plan sin haber pagado nunca) y `cancelado`
+  (pagó y ya venció, o el administrador desactivó la cuenta). `pago` es verdad solo con un cobro de Polar y la cuenta
+  activa: una cuenta Beta o una que el administrador pasó a Abogado a mano no cuenta como que paga.
+- **El enlace de los anuncios** en el Administrador de anuncios de Meta tiene que llevar `utm_medium=anuncio`, por
+  ejemplo `https://papinianord.com/prueba-gratis?utm_source={{site_source_name}}&utm_medium=anuncio&utm_campaign={{ad.name}}`.
 
 ## Google y los asistentes de IA (SEO, 19 nov)
 - `web/public/robots.txt` deja entrar a todos (también a los robots de IA); solo `/api/` queda fuera. `sitemap.xml`

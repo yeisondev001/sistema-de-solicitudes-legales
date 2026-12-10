@@ -25,6 +25,8 @@ from pydantic import BaseModel
 
 import audiencia
 import blog
+import calendario
+import calendario_google
 import cuentas
 import expedientes
 import historial
@@ -32,6 +34,7 @@ import modelos
 import pagos
 import redaccion
 import redactar
+import seguimiento
 import temas
 from generators import generar_expedientes, generar_escrito, pdf_escrito, nombre_escrito
 from jurisprudencia import basedatos as juris_db, buscador as juris_buscar, ia as juris_ia, procesar as juris_proc
@@ -326,7 +329,7 @@ def crear_admin(datos: NuevoAdmin, respuesta: Response, request: Request):
 
 
 @app.get("/api/google")
-def google_ir(request: Request, canal: str = ""):
+def google_ir(request: Request, canal: str = "", anuncio: str = ""):
     g = _google()
     if not g:
         raise HTTPException(404, "Entrar con Google no está configurado.")
@@ -339,13 +342,22 @@ def google_ir(request: Request, canal: str = ""):
     r = RedirectResponse(url, 302)
     # el estado se compara a la vuelta: así nadie puede meter a otra persona en su cuenta
     r.set_cookie("google_estado", estado, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
+    # si quedó a medias un «Conectar con Google Calendar», que esta vuelta no se confunda con la del calendario
+    r.delete_cookie("google_para", path="/")
     if canal:
         r.set_cookie("google_canal", canal, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
+    # llegó por un anuncio (el enlace traía utm_medium=anuncio): solo el sí, para la cuenta nueva (vino_de_anuncio)
+    if anuncio == "1":
+        r.set_cookie("google_anuncio", "1", max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
     return r
 
 
 @app.get("/oauth_callback")
-def google_vuelta(request: Request, code: str = "", state: str = "", error: str = ""):
+def google_vuelta(request: Request, tareas: BackgroundTasks, code: str = "", state: str = "", error: str = ""):
+    # la misma dirección de vuelta sirve para «Conectar con Google Calendar» (así no hay que agregar otra en Google Cloud)
+    if request.cookies.get("google_para", "").startswith("calendario"):
+        return _vuelta_calendario(request, tareas, code, state, error)
+
     def volver(motivo):
         r = RedirectResponse("/entrar?error=" + quote(motivo), 302)
         r.delete_cookie("google_estado", path="/")
@@ -365,7 +377,8 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
                           headers={"Authorization": f"Bearer {tok.json()['access_token']}"}).json()
         u, token = cuentas.entrar_con_google(datos.get("email", ""), datos.get("name", ""),
                                              bool(datos.get("email_verified")),
-                                             origen=request.cookies.get("google_canal", ""))
+                                             origen=request.cookies.get("google_canal", ""),
+                                             anuncio=request.cookies.get("google_anuncio") == "1")
     except ValueError as ex:
         return volver(str(ex))
     except Exception:
@@ -374,6 +387,7 @@ def google_vuelta(request: Request, code: str = "", state: str = "", error: str 
     r = RedirectResponse("/", 302)
     r.delete_cookie("google_estado", path="/")
     r.delete_cookie("google_canal", path="/")
+    r.delete_cookie("google_anuncio", path="/")
     if u.get("es_nuevo"):
         # cuenta recién creada: la web (lib/pixel.ts) lo lee una vez para anotar el registro en el Meta Pixel y la borra.
         # Solo el número de la cuenta; por eso no es httponly.
@@ -441,6 +455,9 @@ async def pagos_aviso(request: Request, tareas: BackgroundTasks):
     except ValueError:
         raise HTTPException(400, "Aviso mal formado.")
     logging.getLogger("papiniano").info("Aviso de Polar: %s", hecho)
+    cobrado = pagos.cobro(cuerpo)
+    if cobrado:
+        cuentas.anotar_pago(*cobrado)   # para el seguimiento (seguimiento.py): quién paga de verdad y cuánto entra
     compra = pagos.compra_confirmada(cuerpo)
     # a Meta solo va si esa cuenta aceptó las cookies de publicidad (consentimiento_ads); sin cuenta o sin respuesta, no
     if compra and cuentas.acepta_ads(compra["usuario_id"]):
@@ -1498,6 +1515,41 @@ def usuarios_resumen(u=Depends(solo_admin)):
     return cuentas.resumen_panel(cuentas.panel_usuarios())
 
 
+# ── API INTERNA DE SEGUIMIENTO (solo lectura) ────
+# Para Prieto, el asistente del dueño que da seguimiento a los clientes (seguimiento.py dice qué devuelve). Entra con
+# «Authorization: Bearer <clave>»; la clave vive solo en la variable PRIETO_API_TOKEN de Render (el repositorio es
+# público) y, sin ella, esta dirección no existe (404). Solo lee: no cambia nada en la base.
+PRIETO_POR_HORA = 30
+_PRIETO: list = []   # cuándo fueron las llamadas buenas de la última hora (en memoria: si Render reinicia, vuelve a cero)
+
+
+@app.get("/api/interno/usuarios")
+def interno_usuarios(request: Request, desde: str = ""):
+    clave = os.environ.get("PRIETO_API_TOKEN", "").strip()
+    if not clave:
+        return JSONResponse({"detail": "No existe."}, 404)   # igual que cualquier dirección que no existe
+    # quien prueba claves: 6 fallos seguidos desde la misma conexión la frenan 15 minutos. Los fallos no gastan las 30
+    # llamadas de Prieto (si las gastaran, cualquiera podría dejarlo sin consultas)
+    if _demasiados_intentos(request, "prieto"):
+        return JSONResponse({"detail": "Demasiados intentos."}, 429, headers={"Retry-After": "900"})
+    dada = request.headers.get("authorization", "")
+    if not dada.startswith("Bearer ") or not secrets.compare_digest(dada[7:].strip().encode(), clave.encode()):
+        _fallo(request, "prieto")
+        return JSONResponse({"detail": "No autorizado."}, 401, headers={"WWW-Authenticate": "Bearer"})
+    ahora = time.time()
+    _PRIETO[:] = [t for t in _PRIETO if ahora - t < 3600]
+    if len(_PRIETO) >= PRIETO_POR_HORA:
+        espera = int(3600 - (ahora - _PRIETO[0])) + 1
+        return JSONResponse({"detail": f"Máximo {PRIETO_POR_HORA} consultas por hora."}, 429,
+                            headers={"Retry-After": str(espera)})
+    try:
+        inicio = seguimiento.inicio_del_dia(desde) if desde else None
+    except ValueError:
+        return JSONResponse({"detail": "«desde» va como AAAA-MM-DD."}, 400)
+    _PRIETO.append(ahora)
+    return JSONResponse(seguimiento.informe(int(ahora), inicio), headers={"Cache-Control": "no-store"})
+
+
 class NuevoUsuario(BaseModel):
     usuario: str
     nombre: str = ""
@@ -1522,6 +1574,8 @@ class CambioUsuario(BaseModel):
     email: str | None = None
     activo: bool | None = None
     plantillas: bool | None = None
+    # pidió que no le escriban más (Ley 172-13); la API de seguimiento lo pasa tal cual
+    no_contactar: bool | None = None
     # la oficina en la que queda (null: sin oficina); solo cuenta si viene en el pedido
     oficina_id: int | None = None
 
@@ -1540,6 +1594,8 @@ def cambiar_usuario(uid: int, c: CambioUsuario, u=Depends(solo_admin)):
             cuentas.cambiar_activo(uid, c.activo)
         if c.plantillas is not None:
             cuentas.cambiar_plantillas(uid, c.plantillas)
+        if c.no_contactar is not None:
+            cuentas.poner_no_contactar(uid, c.no_contactar)
         if "oficina_id" in c.model_fields_set:
             cuentas.poner_en_oficina(uid, c.oficina_id)
     except ValueError as ex:
@@ -1729,14 +1785,18 @@ def expediente_ver(exp_id: int, u=Depends(con_expedientes)):
 
 
 @app.put("/api/expedientes/{exp_id}")
-def expediente_cambiar(exp_id: int, datos: DatosExpediente, u=Depends(con_expedientes)):
+def expediente_cambiar(exp_id: int, datos: DatosExpediente, tareas: BackgroundTasks, u=Depends(con_expedientes)):
     _caso(lambda: expedientes.guardar(u, exp_id, datos.model_dump()))
+    # el cliente y el asunto van en sus fechas del calendario de Google
+    tareas.add_task(calendario_google.al_cambiar_varias, _fechas_de(exp_id))
     return _expediente_completo(u, exp_id)
 
 
 @app.delete("/api/expedientes/{exp_id}")
-def expediente_borrar(exp_id: int, u=Depends(con_expedientes)):
+def expediente_borrar(exp_id: int, tareas: BackgroundTasks, u=Depends(con_expedientes)):
+    fechas = _fechas_de(exp_id)   # antes de borrarlo: con él se borran sus fechas
     _caso(lambda: expedientes.borrar(u, exp_id))
+    tareas.add_task(calendario_google.al_cambiar_varias, fechas)
     return {"ok": True}
 
 
@@ -1746,7 +1806,7 @@ class DatosReporte(BaseModel):
 
 
 @app.post("/api/expedientes/{exp_id}/reporte-audiencia")
-def expediente_reporte_audiencia(exp_id: int, datos: DatosReporte, u=Depends(con_expedientes)):
+def expediente_reporte_audiencia(exp_id: int, datos: DatosReporte, tareas: BackgroundTasks, u=Depends(con_expedientes)):
     """El abogado cuenta qué pasó en la audiencia: Papiniano lo lee, guarda el reporte en el expediente y pone en la
     agenda (enlazadas al expediente) la próxima audiencia y los plazos. Los nombres no llegan a la IA."""
     texto = datos.texto.replace("\r\n", "\n").strip()[:6000]
@@ -1792,6 +1852,8 @@ def expediente_reporte_audiencia(exp_id: int, datos: DatosReporte, u=Depends(con
         puestas.append({"id": fecha_id, "tipo": it["tipo"], "titulo": it["titulo"], "fecha": it["fecha"],
                         "hora": it["hora"], "verificar": verificar})
     _caso(lambda: expedientes.guardar_reporte(u, exp_id, texto, resumen, pendientes, puestas))
+    for p in puestas:   # que lleguen también a su Google Calendar, si lo conectó
+        tareas.add_task(calendario_google.al_cambiar, p["id"])
     return {"expediente": _expediente_completo(u, exp_id), "puestas": puestas, "resumen": resumen,
             "pendientes": pendientes, "omitidas": omitidas}
 
@@ -1800,6 +1862,13 @@ def expediente_reporte_audiencia(exp_id: int, datos: DatosReporte, u=Depends(con
 def expediente_borrar_reporte(exp_id: int, reporte_id: int, u=Depends(con_expedientes)):
     _caso(lambda: expedientes.borrar_reporte(u, exp_id, reporte_id))
     return _expediente_completo(u, exp_id)
+
+
+def _fechas_de(exp_id: int) -> list:
+    try:
+        return expedientes.fechas_de_expediente(exp_id)
+    except Exception:
+        return []
 
 
 @app.post("/api/expedientes/{exp_id}/documentos")
@@ -1836,18 +1905,169 @@ def agenda(desde: str = "", hasta: str = "", u=Depends(con_expedientes)):
 
 
 @app.post("/api/agenda")
-def fecha_crear(datos: DatosFecha, u=Depends(con_expedientes)):
-    return {"id": _caso(lambda: expedientes.guardar_fecha(u, None, datos.model_dump()))}
+def fecha_crear(datos: DatosFecha, tareas: BackgroundTasks, u=Depends(con_expedientes)):
+    fecha_id = _caso(lambda: expedientes.guardar_fecha(u, None, datos.model_dump()))
+    tareas.add_task(calendario_google.al_cambiar, fecha_id)
+    return {"id": fecha_id}
 
 
 @app.put("/api/agenda/{fecha_id}")
-def fecha_cambiar(fecha_id: int, datos: DatosFecha, u=Depends(con_expedientes)):
-    return {"id": _caso(lambda: expedientes.guardar_fecha(u, fecha_id, datos.model_dump()))}
+def fecha_cambiar(fecha_id: int, datos: DatosFecha, tareas: BackgroundTasks, u=Depends(con_expedientes)):
+    antes = _donde_fecha(fecha_id)
+    _caso(lambda: expedientes.guardar_fecha(u, fecha_id, datos.model_dump()))
+    tareas.add_task(calendario_google.al_cambiar, fecha_id, antes)
+    return {"id": fecha_id}
 
 
 @app.delete("/api/agenda/{fecha_id}")
-def fecha_borrar(fecha_id: int, u=Depends(con_expedientes)):
+def fecha_borrar(fecha_id: int, tareas: BackgroundTasks, u=Depends(con_expedientes)):
+    antes = _donde_fecha(fecha_id)
     _caso(lambda: expedientes.borrar_fecha(u, fecha_id))
+    tareas.add_task(calendario_google.al_cambiar, fecha_id, antes)
+    return {"ok": True}
+
+
+def _donde_fecha(fecha_id: int):
+    """De quién era la fecha antes de cambiarla o borrarla: para quitarla de los calendarios de Google que ya no la
+    ven. Si no se puede leer, el cambio sigue igual (el repaso de cada 6 horas lo arregla)."""
+    try:
+        return expedientes.donde_fecha(fecha_id)
+    except Exception:
+        return None
+
+
+# ── SU AGENDA EN EL CALENDARIO DEL CELULAR (calendario.py) ──
+CALENDARIO_DIAS_ATRAS = 180   # lo que ya pasó también se ve allá, hasta seis meses atrás
+
+
+class CambioCalendario(BaseModel):
+    cambiar: bool = False
+
+
+@app.post("/api/calendario")
+def calendario_enlace(datos: CambioCalendario, u=Depends(con_expedientes)):
+    """El enlace secreto de su agenda, para suscribirse desde Google Calendar, el iPhone o Outlook. Con «cambiar», uno
+    nuevo: el anterior deja de servir."""
+    clave = cuentas.clave_calendario(u["id"], datos.cambiar)
+    return {"enlace": f"{_origen()}/api/calendario/{clave}.ics"}
+
+
+@app.get("/api/calendario/{clave}.ics")
+def calendario_ics(clave: str, mias: str = ""):
+    """La agenda como calendario .ics. Lo piden los servidores de Google, Apple o Microsoft sin sesión: la clave (32
+    bytes al azar) es la llave. Sin el bloqueo por intentos fallidos de la entrada: esos pedidos salen de las mismas
+    direcciones de Google para miles de personas, y un enlace viejo que siga pidiéndose dejaría sin calendario a otros.
+    En una oficina, «mias=1» trae solo las que lleva él."""
+    try:
+        u = cuentas.usuario_de_calendario(clave)
+    except Exception:
+        raise HTTPException(503, "No se pudo conectar con la base de datos.")
+    if not u:
+        raise HTTPException(404, "No existe.")
+    desde = (expedientes.hoy() - timedelta(days=CALENDARIO_DIAS_ATRAS)).isoformat()
+    fechas = expedientes.agenda(u, desde, "9999-12-31")
+    if mias == "1" and u["oficina"]:
+        fechas = [f for f in fechas if (f["responsable"] or {}).get("id") == u["id"]]
+    return Response(calendario.ics(fechas, f"{_origen()}/agenda"), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'inline; filename="papiniano.ics"'})
+
+
+# ── SU AGENDA EN SU GOOGLE CALENDAR, AL MOMENTO (calendario_google.py) ──
+# Mientras Google no apruebe el permiso del calendario, solo el administrador lo ve (CALENDARIO_GOOGLE=todos lo abre).
+NO_CONECTA = "No se pudo conectar con Google Calendar. Intente otra vez en un momento."
+SIN_BASE = "No se pudo conectar con la base de datos. Intente en un momento."
+
+
+class PasarCalendario(BaseModel):
+    mias: bool | None = None
+
+
+@app.get("/api/calendario/google")
+def calendario_google_estado(tareas: BackgroundTasks, u=Depends(con_expedientes)):
+    """Si puede conectar su Google Calendar y cómo está. Al abrir la Agenda, si hace rato que no se pasa todo, se pasa
+    de fondo."""
+    if not calendario_google.disponible(u):
+        return {"disponible": False}
+    try:
+        if calendario_google.toca_repasar(u["id"]):
+            tareas.add_task(calendario_google.pasar_todo_seguro, u["id"])
+        return {"disponible": True, **calendario_google.estado(u["id"])}
+    except Exception:
+        raise HTTPException(503, SIN_BASE)
+
+
+@app.get("/api/calendario/google/conectar")
+def calendario_google_conectar(request: Request, mias: str = "1", u=Depends(con_expedientes)):
+    """Lo manda a Google a dar el permiso del calendario; vuelve por /oauth_callback (_vuelta_calendario)."""
+    if not calendario_google.disponible(u):
+        raise HTTPException(404, "Todavía no se puede conectar Google Calendar.")
+    estado = secrets.token_urlsafe(24)
+    r = RedirectResponse(calendario_google.url_permiso(_vuelta_google(request), estado, u["email"]), 302)
+    # el estado se compara a la vuelta, como en «Entrar con Google»
+    r.set_cookie("google_estado", estado, max_age=600, httponly=True, samesite="lax", secure=SEGURO, path="/")
+    r.set_cookie("google_para", "calendario-mias" if mias == "1" else "calendario-todas", max_age=600, httponly=True,
+                 samesite="lax", secure=SEGURO, path="/")
+    return r
+
+
+def _vuelta_calendario(request: Request, tareas: BackgroundTasks, code: str, state: str, error: str):
+    def volver(fin: str):
+        r = RedirectResponse("/agenda?" + fin, 302)
+        r.delete_cookie("google_estado", path="/")
+        r.delete_cookie("google_para", path="/")
+        return r
+
+    def fallo(codigo: str):
+        # un código y no el texto: la Agenda tiene los mensajes (así nadie arma un enlace que le muestre otra cosa)
+        return volver("google=error&motivo=" + quote(codigo))
+
+    if error == "access_denied":
+        return volver("google=cancelado")
+    if error or not code or not state or state != request.cookies.get("google_estado"):
+        return fallo("incompleto")
+    try:
+        u = usuario_actual(request)
+    except HTTPException:
+        return RedirectResponse("/entrar", 302)
+    if not calendario_google.disponible(u):
+        return fallo("no-disponible")
+    try:
+        calendario_google.conectar(u["id"], code, _vuelta_google(request),
+                                   request.cookies.get("google_para") == "calendario-mias")
+    except ValueError as ex:
+        return fallo(str(ex))
+    except Exception:
+        logging.getLogger("papiniano").exception("calendario de Google: no se pudo conectar (cuenta %s)", u["id"])
+        return fallo("fallo")
+    tareas.add_task(calendario_google.pasar_todo_seguro, u["id"])
+    return volver("google=conectado")
+
+
+@app.post("/api/calendario/google/pasar")
+def calendario_google_pasar(datos: PasarCalendario, tareas: BackgroundTasks, u=Depends(con_expedientes)):
+    """Vuelve a pasar toda su agenda, de fondo; con «mias», antes cambia si van solo las suyas (en una oficina)."""
+    if not calendario_google.disponible(u):
+        raise HTTPException(404, "Todavía no se puede conectar Google Calendar.")
+    try:
+        conectado = calendario_google.estado(u["id"])["conectado"]
+        if conectado and datos.mias is not None:
+            calendario_google.poner_mias(u["id"], datos.mias)
+    except Exception:
+        raise HTTPException(503, SIN_BASE)
+    if not conectado:
+        raise HTTPException(409, "Su agenda no está conectada a Google Calendar. Conéctela otra vez.")
+    tareas.add_task(calendario_google.pasar_todo_seguro, u["id"])
+    return {"disponible": True, **calendario_google.estado(u["id"])}
+
+
+@app.delete("/api/calendario/google")
+def calendario_google_desconectar(u=Depends(usuario_actual)):
+    """Quita el calendario «Papiniano» de su Google y olvida el permiso. Sus fechas siguen en Papiniano."""
+    try:
+        calendario_google.desconectar(u["id"])
+    except Exception:
+        logging.getLogger("papiniano").exception("calendario de Google: no se pudo desconectar (cuenta %s)", u["id"])
+        raise HTTPException(503, NO_CONECTA)
     return {"ok": True}
 
 
