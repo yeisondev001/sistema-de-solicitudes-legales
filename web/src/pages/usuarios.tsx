@@ -249,7 +249,7 @@ export default function Usuarios() {
                     <p className="text-ink">
                       <strong>{u.nombre || u.usuario}</strong>
                       <span className="text-ink-soft">
-                        {' '}· {u.usuario}{u.es_admin ? ' · admin' : ''}
+                        {' '}· {u.usuario} · N.º {u.id}{u.es_admin ? ' · admin' : ''}
                         {u.oficina && ` · en ${u.oficina} (vale el plan de la oficina)`}
                         {u.origen && ` · llegó por ${u.origen}`}
                       </span>

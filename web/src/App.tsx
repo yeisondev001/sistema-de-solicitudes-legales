@@ -119,6 +119,13 @@ export default function App() {
     }
   }, [perfil])
 
+  // los avisos de errores (Sentry) llevan solo el número interno de la cuenta, para saber a quién escribirle (lib/avisos.ts)
+  useEffect(() => {
+    if (window.location.hostname !== 'papinianord.com') return
+    const id = perfil && !perfil.es_admin ? perfil.id : null
+    import('@/lib/avisos').then((m) => m.anotarUsuario(id)).catch(() => {})
+  }, [perfil?.id, perfil?.es_admin])  // eslint-disable-line react-hooks/exhaustive-deps
+
   // el tema de la persona por dentro; por fuera, la marca
   useEffect(() => {
     aplicarColores(perfil?.colores)

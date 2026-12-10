@@ -42,3 +42,11 @@ export function iniciarAvisos() {
     },
   })
 }
+
+/**
+ * Quién tuvo el error: solo el número interno de la cuenta (nunca nombre, usuario ni correo; esos no salen de Papiniano).
+ * Ese número se busca en el panel «Usuarios» (sale como «N.º 57») para saber a quién escribirle.
+ */
+export function anotarUsuario(id: number | null) {
+  Sentry.setUser(id ? { id: String(id) } : null)
+}
