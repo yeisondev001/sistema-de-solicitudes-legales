@@ -12,6 +12,27 @@ import PixelRutas from './PixelRutas.tsx'
 import App from './App.tsx'
 import './index.css'
 
+// después de una actualización de la página, quien la tenía abierta pide un archivo viejo que ya no existe («Importing a
+// module script failed»): se recarga una sola vez para traer la versión nueva (si vuelve a fallar a los 30 s, no insiste)
+function recargarPorVersionNueva() {
+  try {
+    const antes = Number(sessionStorage.getItem('recarga_version') || 0)
+    if (Date.now() - antes < 30000) return
+    sessionStorage.setItem('recarga_version', String(Date.now()))
+  } catch {
+    // sin almacenamiento: se recarga igual, una vez por carga de la página
+  }
+  location.reload()
+}
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault()
+  recargarPorVersionNueva()
+})
+window.addEventListener('unhandledrejection', (e) => {
+  if (/Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(String(e.reason?.message ?? e.reason)))
+    recargarPorVersionNueva()
+})
+
 // de dónde llegó la visita (lib/canal.ts): se anota antes de que la app cambie la dirección
 anotarCanal()
 
