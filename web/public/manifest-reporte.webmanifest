@@ -1,7 +1,7 @@
 {
   "id": "/reporte-audiencia",
   "name": "Reporte de audiencia · Papiniano",
-  "short_name": "Reporte",
+  "short_name": "Reporte de audiencia",
   "description": "Cuente por voz qué pasó en la audiencia: Papiniano lo guarda en el expediente y pone las fechas en su agenda.",
   "lang": "es-DO",
   "start_url": "/reporte-audiencia?desde=icono",

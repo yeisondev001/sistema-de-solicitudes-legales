@@ -2460,7 +2460,7 @@ def pantallas(ruta: str, request: Request):
                 "/manifest.webmanifest", "/manifest-reporte.webmanifest").replace(
                 "<title>Papiniano</title>", "<title>Reporte de audiencia · Papiniano</title>").replace(
                 "/apple-touch-icon.png", "/apple-touch-icon-reporte.png").replace(
-                'name="apple-mobile-web-app-title" content="Papiniano"', 'name="apple-mobile-web-app-title" content="Reporte"')
+                'name="apple-mobile-web-app-title" content="Papiniano"', 'name="apple-mobile-web-app-title" content="Reporte de audiencia"')
             return HTMLResponse(html, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})
         if RUTAS_APP.fullmatch(limpia):
             return FileResponse(PANTALLAS / "index.html", headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex"})

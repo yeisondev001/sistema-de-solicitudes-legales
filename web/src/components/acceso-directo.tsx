@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Mic, Share, SquarePlus, Smartphone } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Mic, Share, SquarePlus, Smartphone, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -53,7 +54,7 @@ export function BotonAccesoDirecto({ tipo = 'reporte', className }: { tipo?: 'pa
               className="size-14 rounded-xl"
             />
             <p className="text-[0.95rem] text-ink">
-              Así se verá su icono, con el nombre <strong>«{reporte ? 'Reporte' : 'Papiniano'}»</strong>.{' '}
+              Así se verá su icono, con el nombre <strong>«{reporte ? 'Reporte de audiencia' : 'Papiniano'}»</strong>.{' '}
               {reporte ? 'Al tocarlo abre directo el reporte de audiencia.' : 'Al tocarlo abre el inicio de Papiniano.'}
             </p>
           </div>
@@ -106,5 +107,67 @@ export function AccesosDirectos() {
         <BotonAccesoDirecto tipo="reporte" />
       </div>
     </section>
+  )
+}
+
+/**
+ * Cuadro fijo que sale al llegar con «?instalar=1» (el abogado tocó un botón de «Acceso directo» y la pantalla cambió):
+ * le dice qué toca ahora, con el icono y el nombre a la vista, para que vea que el botón sí hizo algo.
+ * En Android/Chrome lleva el botón «Instalar»; en iPhone, los dos pasos de Compartir.
+ */
+export function AvisoInstalar() {
+  const { pathname, search } = useLocation()
+  const navegar = useNavigate()
+  const a = useAccesoDirecto()
+  const [cerrado, setCerrado] = useState(false)
+  const pedido = new URLSearchParams(search).get('instalar') === '1'
+  useEffect(() => setCerrado(false), [pathname, pedido])
+  if (!pedido || cerrado || a.instalada) return null
+  const reporte = pathname === '/reporte-audiencia'
+  const nombre = reporte ? 'Reporte de audiencia' : 'Papiniano'
+
+  function cerrar() {
+    setCerrado(true)
+    navegar(pathname, { replace: true })   // quita «?instalar=1» para que no vuelva a salir al recargar
+  }
+  async function instalar() {
+    if (await a.instalar()) toast.success(`Listo: el icono «${nombre}» quedó en su pantalla de inicio.`)
+    cerrar()
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Poner acceso directo"
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-2xl border border-papel-borde bg-card p-4 shadow-xl"
+    >
+      <button type="button" onClick={cerrar} aria-label="Cerrar" className="absolute top-2 right-2 rounded-md p-1.5 text-ink-soft">
+        <X className="size-5" />
+      </button>
+      <div className="flex items-center gap-3 pr-6">
+        <img src={reporte ? '/apple-touch-icon-reporte.png' : '/apple-touch-icon.png'} alt="" className="size-14 rounded-xl" />
+        <p className="text-ink">
+          Ya está en <strong>{nombre}</strong>. {a.conAviso
+            ? 'Toque «Instalar» y el icono queda en su pantalla de inicio.'
+            : a.iphone
+              ? 'Ahora toque Compartir y luego «Añadir a pantalla de inicio».'
+              : 'Abra el menú del navegador (los tres puntos) y toque «Instalar aplicación» o «Añadir a la pantalla de inicio».'}
+        </p>
+      </div>
+      {a.conAviso ? (
+        <Button className="mt-3 h-11 w-full" onClick={instalar}>Instalar «{nombre}»</Button>
+      ) : a.iphone ? (
+        <ol className="mt-3 space-y-2 text-ink">
+          <li className="flex items-start gap-3">
+            <Share className="mt-0.5 size-5 shrink-0 text-marca-texto" />
+            <span>Toque <strong>Compartir</strong> (el cuadrito con la flecha), abajo en Safari.</span>
+          </li>
+          <li className="flex items-start gap-3">
+            <SquarePlus className="mt-0.5 size-5 shrink-0 text-marca-texto" />
+            <span>Elija <strong>«Añadir a pantalla de inicio»</strong> y toque <strong>Añadir</strong>.</span>
+          </li>
+        </ol>
+      ) : null}
+    </div>
   )
 }

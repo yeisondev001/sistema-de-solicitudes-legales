@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { AvisoInstalar } from '@/components/acceso-directo'
 import { AvisoCookies } from '@/components/aviso-cookies'
 import { api, SESION_TERMINADA } from '@/lib/api'
 import { decision } from '@/lib/medicion'
@@ -250,6 +251,7 @@ export default function App() {
           <Route path="*" element={<NoEncontrada dentro />} />
         </Route>
       </Routes>
+      <AvisoInstalar />
       </Suspense>
     </ContextoSesion.Provider>
   )
